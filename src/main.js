@@ -8,7 +8,7 @@ const $ = q => document.querySelector(q);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let field = emptyField(), generation = 0, startHour = START_HOUR;
-let playing = true, sinceStep = 0, last = 0, runTime = 0; // runTime: seconds without pauses
+let playing = true, sinceStep = 0, last = 0;
 
 const scene = createScene({ calm });
 scene.sync(field, { instant: true });
@@ -50,7 +50,6 @@ scene.onFrame(ms => {
   const now = ms / 1000, dt = Math.max(0, Math.min(.05, now - last));
   last = now;
   if (playing) {
-    runTime += dt;
     sinceStep += dt;
     if (sinceStep > STEP) {
       sinceStep -= STEP;
@@ -58,7 +57,7 @@ scene.onFrame(ms => {
     }
   }
   const hour = (startHour + (generation + sinceStep / STEP) / DAY_LENGTH * 24) % 24;
-  const night = scene.draw({ dt, time: calm ? 0 : now, runTime, hour });
+  const night = scene.draw({ dt, time: calm ? 0 : now, hour });
   showClock(hour, night > .2);
 });
 

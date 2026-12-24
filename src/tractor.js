@@ -1,4 +1,4 @@
-// Tractor driving along +z, about two tiles long at full size. Waits for gliders, not used yet.
+// Tractor driving along +z, about two tiles long at full size. Not used: horses took its place.
 import { P, smoke } from './parts.js';
 
 const RED = '#cf4a38', DARK = '#4a4442';

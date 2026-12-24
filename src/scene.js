@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { N, C, edge, inside } from './life.js';
-import { ISLAND, stages, seedStage, turn, isWater } from './look.js';
+import { ISLAND, stages, seedStage, turn, isWater, traceLeft } from './look.js';
+import { findGliders } from './figures.js';
 import { of } from './parts.js';
 import { rng, seedOf } from './random.js';
 import { GEO, MAT, coloredInstances, createInstances } from './instances.js';
@@ -27,7 +28,7 @@ function colored(parts, r) {
 }
 function cellModel(x, y, k) {
   const r = seedOf(x, y, seedStage(k) + 1), rot = turn(k, r);
-  return { parts: colored(ISLAND.make[k](r), r), rot };
+  return { parts: colored(ISLAND.make[k](r), r), rot, size: ISLAND.size[k] ?? 1 };
 }
 function rimModel(x, y) {
   const r = seedOf(x, y, 1), parts = colored(ISLAND.deco(r), r);
@@ -79,17 +80,17 @@ export function createScene({ calm }) {
     });
     tileMesh.instanceMatrix.needsUpdate = tileMesh.instanceColor.needsUpdate = true;
   }
-  function drawThings(dt, time, runTime) {
+  function drawThings(dt, time) {
     things.begin();
     for (const o of standing) {
       if (o.wait > 0) o.wait -= dt;
       else if (o.dying) { o.grown -= dt / .9; if (o.grown <= 0) { standing.delete(o); continue; } }
       else if (o.grown < 1) o.grown = Math.min(1, o.grown + dt / 1.1);
       if (o.grown <= .01) continue;
-      const grow = Math.max(.001, o.dying ? smooth(o.grown) : spring(o.grown));
+      const grow = Math.max(.001, o.dying ? smooth(o.grown) : spring(o.grown)) * o.size;
       for (const p of o.parts) {
         const color = p.water ? tint.copy(p.col).lerp(HOVER, o.tile.hover * .6) : p.col; // water covers the tile, so it shows the highlight itself
-        things.put(p, o.tile.X, o.tile.top, o.tile.Z, o.rot, grow, time, runTime, color);
+        things.put(p, o.tile.X, o.tile.top, o.tile.Z, o.rot, grow, time, color);
       }
     }
     things.end();
@@ -105,10 +106,13 @@ export function createScene({ calm }) {
     // compare field and picture: old things wither, new ones sprout, each with its own delay.
     // instant: skip the animation, eager: animate without the delay
     sync(field, { instant = false, eager = false } = {}) {
-      const now = stages(field);
+      const now = stages(field), heading = new Map();
+      for (const { cells, dx, dy } of findGliders(field)) for (const i of cells) heading.set(i, Math.atan2(dx, dy));
       for (const t of tiles) if (t.play) {
         const k = now[t.i], palette = ISLAND.tile[k];
         t.toColor.set(palette[Math.floor(t.v * palette.length)]);
+        if (field.age[t.i]) t.trace.copy(t.toColor);
+        else if (!isWater(k)) t.toColor.lerp(t.trace, traceLeft(field.died[t.i]));
         t.level = levelOf(t, now);
         if (instant) { t.color.copy(t.toColor); t.top = t.level + ISLAND.lift[k]; }
         if (k === t.stage) continue;
@@ -117,17 +121,18 @@ export function createScene({ calm }) {
         t.stage = k;
         if (ISLAND.make[k]) {
           t.thing = { tile: t, grown: instant ? 1 : 0, wait: instant || eager ? 0 : .35 + t.v * .8, ...cellModel(t.x, t.y, k) };
+          if (heading.has(t.i)) t.thing.rot = heading.get(t.i);
           standing.add(t.thing);
         }
       }
     },
     // returns how dark it is, 0..1
-    draw({ dt, time, runTime, hour }) {
+    draw({ dt, time, hour }) {
       const night = daylight.update(hour, time);
       const hovered = pointer.hovered();
       controls.autoRotate = !calm && !hovered; // hold still while the player aims
       drawTiles(dt, hovered);
-      drawThings(dt, time, runTime);
+      drawThings(dt, time);
       clouds.update(time);
       birds.update(time);
       controls.update();
@@ -148,13 +153,13 @@ function createGround(scene) {
     if (e >= RIM) continue;
     const play = inside(x, y), X = x - C, Z = y - C, h = groundHeight(x, y), depth = Math.max(0, 1 - Math.hypot(X, Z) / 18);
     // v: the tile's own random number, picks its shade and delays
-    const t = { x, y, X, Z, h, play, i: play ? y * N + x : -1, v: r(), top: h, level: h, hover: 0, stage: -1, thing: null, color: new THREE.Color(), toColor: new THREE.Color() };
+    const t = { x, y, X, Z, h, play, i: play ? y * N + x : -1, v: r(), top: h, level: h, hover: 0, stage: -1, thing: null, trace: new THREE.Color(), color: new THREE.Color(), toColor: new THREE.Color() };
     tiles.push(t);
     if (!play) {
       t.color.set(of(r, ISLAND.rim));
       t.toColor.copy(t.color);
       const m = rimModel(x, y);
-      for (const p of m.parts) decor.put(p, X, h, Z, m.rot, 1, 0, 0);
+      for (const p of m.parts) decor.put(p, X, h, Z, m.rot, 1, 0);
     }
     const soil = 1.1 + depth * 2 + r() * .7, rock = 1 + depth * 8 + r() * 1.7;
     under.push([X, h - .55 - soil / 2, Z, .985, soil, of(r, ISLAND.soil)]);

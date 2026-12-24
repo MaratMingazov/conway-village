@@ -49,12 +49,24 @@ export function createInstances(scene, capacity) {
   return {
     begin() { for (const m of meshes.values()) m.count = 0; },
     // part p of a model standing at X, Y, Z; rot: turn of the model, grow: its scale,
-    // time: always runs, runTime: stops on pause
-    put(p, X, Y, Z, rot, grow, time, runTime, color = p.col) {
+    // time: for swaying, running, smoke and the like
+    put(p, X, Y, Z, rot, grow, time, color = p.col) {
       const mesh = meshFor(p);
       if (mesh.count >= capacity) return;
       const c = Math.cos(rot), s = Math.sin(rot);
-      let x = p.x * c + p.z * s, y = p.y, z = -p.x * s + p.z * c, k = grow, rx = 0, rz = p.tilt || 0;
+      let y = p.y, along = p.z, k = grow, rx = p.rx || 0, rz = p.tilt || 0; // along: z of the part before the model is turned
+      if (p.anim === 'gallop') {
+        const t = time * p.tempo + p.start;
+        for (const j of p.joints) {
+          const a = j.bend(t), dy = y - j.y, dz = along - j.z;
+          y = j.y + dy * Math.cos(a) - dz * Math.sin(a);
+          along = j.z + dy * Math.sin(a) + dz * Math.cos(a);
+          rx += a;
+        }
+        y += .06 + .06 * Math.sin(t + 2);
+      }
+      else if (p.anim === 'dust') { const q = (time * .9 + p.p) % 1; along -= q * .6; y += q * .16; k *= Math.sin(q * Math.PI); }
+      let x = p.x * c + along * s, z = -p.x * s + along * c;
       if (p.sway) { rz = -Math.sin(time * 1.1 + X * .35 + Z * .25) * p.sway; x -= rz * p.y * .6; }
       if (p.anim === 'smoke') { const q = (time * .22 + p.p) % 1; y += q * .9; x += q * .3; k *= Math.sin(q * Math.PI) * (.6 + q); }
       else if (p.anim === 'spin') { // turns around the point x, y, z, shifted from it by arm (outwards) and side
@@ -63,7 +75,6 @@ export function createInstances(scene, capacity) {
         x += dx * c; z -= dx * s; y += Math.sin(rz) * p.side + Math.cos(rz) * p.arm;
       }
       else if (p.anim === 'glint') k *= Math.max(.001, Math.sin(time * .8 + p.p));
-      else if (p.anim === 'wheel') rx = runTime * 2;
       const spread = p.rooted ? 1 : grow; // rooted parts grow out of the ground in place, others together from the center of the tile
       O.position.set(X + x * spread, Y + y * grow, Z + z * spread);
       O.rotation.set(rx, rot + (p.r || 0), rz);

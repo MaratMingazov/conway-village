@@ -10,6 +10,16 @@ const LAKES = [
   ['.X.', 'XoX', 'XoX', '.X.'],
 ];
 
+// a glider flying right and down, in all its four phases; mirrored for the other directions
+const GLIDER = [['.X.', '..X', 'XXX'], ['X.X', '.XX', '.X.'], ['..X', 'X.X', '.XX'], ['X..', '.XX', 'XX.']];
+const flipX = shape => shape.map(row => [...row].reverse().join('')), flipY = shape => [...shape].reverse();
+const GLIDERS = [
+  { dx: 1, dy: 1, shapes: GLIDER },
+  { dx: -1, dy: 1, shapes: GLIDER.map(flipX) },
+  { dx: 1, dy: -1, shapes: GLIDER.map(flipY) },
+  { dx: -1, dy: -1, shapes: GLIDER.map(flipX).map(flipY) },
+];
+
 const alive = (age, x, y) => x >= 0 && y >= 0 && x < N && y < N && age[y * N + x] > 0;
 
 // a figure counts only when nobody else touches it, so the ring around it must be empty too
@@ -39,3 +49,15 @@ export const findBlocks = field => find(field, BLOCK);
 // cells of a blinker come in order: end, center, end
 export const findBlinkers = field => find(field, BLINKER);
 export const findLakes = field => find(field, LAKES);
+
+// Gliders that were gliders a generation ago too, so chance shapes in the chaos don't count.
+// dx, dy: where it flies
+export function findGliders(field) {
+  const before = { age: field.age.map((age, i) => +(age > 1 || field.died[i] === 1)) };
+  return GLIDERS.flatMap(({ dx, dy, shapes }) => {
+    const old = find(before, shapes);
+    return find(field, shapes)
+      .filter(({ cells }) => old.some(o => o.cells.filter(i => cells.includes(i)).length === 3))
+      .map(({ cells }) => ({ cells, dx, dy }));
+  });
+}
