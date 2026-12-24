@@ -71,6 +71,7 @@ scene.onFrame(ms => {
   }
   const hour = (startHour + (generation + sinceStep / STEP) / DAY_LENGTH * 24) % 24;
   const night = scene.draw({ dt, time: calm ? 0 : now, hour });
+  document.body.classList.add('ready'); // the first frame is there, the title may go
   document.body.classList.toggle('dark', night > .2); // light text on dark buttons
 });
 
