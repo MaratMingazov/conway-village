@@ -1,0 +1,60 @@
+// Ties everything together: the field, the clock, the buttons and the picture.
+import { emptyField, evolve } from './life.js';
+import { createScene } from './scene.js';
+import { DAY_LENGTH, START_HOUR } from './daylight.js';
+
+const STEP = 2.4; // seconds per generation
+const $ = q => document.querySelector(q);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let field = emptyField(), generation = 0, startHour = START_HOUR;
+let playing = true, sinceStep = 0, last = 0, runTime = 0; // runTime: seconds without pauses
+
+const scene = createScene({ calm });
+scene.sync(field, true);
+
+/* ───────── Controls ───────── */
+function toggle() {
+  playing = !playing;
+  $('#play').textContent = playing ? 'Pause' : 'Resume';
+}
+$('#play').onclick = toggle;
+addEventListener('keydown', e => {
+  if (e.code !== 'Space' || e.repeat || e.target === $('#play')) return; // a focused button handles Space itself
+  e.preventDefault();
+  toggle();
+});
+
+/* ───────── Clock ───────── */
+function showClock(hour, dark) {
+  const m = Math.floor(hour * 6) * 10; // in steps of 10 minutes, so the digits stay calm
+  const text = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  if ($('#clock').textContent === text) return;
+  $('#clock').textContent = text;
+  document.body.classList.toggle('dark', dark);
+}
+
+/* ───────── Main loop ───────── */
+scene.onFrame(ms => {
+  const now = ms / 1000, dt = Math.max(0, Math.min(.05, now - last));
+  last = now;
+  if (playing) {
+    runTime += dt;
+    sinceStep += dt;
+    if (sinceStep > STEP) {
+      sinceStep -= STEP;
+      generation++;
+      field = evolve(field);
+      scene.sync(field);
+    }
+  }
+  const hour = (startHour + (generation + sinceStep / STEP) / DAY_LENGTH * 24) % 24;
+  const night = scene.draw({ dt, time: calm ? 0 : now, runTime, hour });
+  showClock(hour, night > .2);
+});
+
+// for console debugging: life.hour = 20, life.live
+window.life = {
+  set hour(h) { startHour = h; generation = sinceStep = 0; },
+  get live() { return field.age.filter(a => a).length; },
+};

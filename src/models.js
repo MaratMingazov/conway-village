@@ -1,0 +1,17 @@
+// Models are lists of parts: P(shape, position, size, color, options). `r` is a seeded random generator.
+export const P = (geo, x, y, z, sx, sy, sz, c, o = {}) => ({ geo, x, y, z, sx, sy, sz, c, ...o });
+export const of = (r, a) => a[Math.floor(r() * a.length)];
+export const grass = (r, n, cols, h = .34, sp = .36) => Array.from({ length: n }, () => { const q = h * (.7 + r() * .6); return P('blade', (r() - .5) * 2 * sp, q / 2, (r() - .5) * 2 * sp, .07, q, .07, of(r, cols), { sway: .16 }); });
+export const pine = (r, S, cols) => { const c = of(r, cols); return [P('cyl', 0, .25 * S, 0, .1 * S, .5 * S, .1 * S, '#7c5a42'), ...[0, 1, 2].map(i => P('cone', 0, (.75 + i * .42) * S, 0, (.5 - i * .12) * S, .7 * S, (.5 - i * .12) * S, c, { sway: .03, r: i }))]; };
+export const leafy = (r, S, cols) => { const c = of(r, cols); return [P('cyl', 0, .3 * S, 0, .09 * S, .7 * S, .09 * S, '#8a6548'), P('ball', 0, 1.02 * S, 0, .48 * S, .54 * S, .48 * S, c, { sway: .03, r: r() * 6 }), P('ball', .2 * S, 1.32 * S, .1 * S, .3 * S, .3 * S, .3 * S, c, { sway: .03 })]; };
+export const bush = (r, cols, n = 3) => Array.from({ length: n }, (_, i) => { const q = .21 + r() * .1, a = i * 2.1 + r(); return P('ball', Math.cos(a) * .19, q * .75, Math.sin(a) * .19, q, q * .92, q, of(r, cols), { r: a, sway: .03 }); });
+export const rocks = (r, cols) => Array.from({ length: 3 }, () => { const q = .15 + r() * .28; return P('gem', (r() - .5) * .6, q * .5, (r() - .5) * .6, q, q * (.8 + r() * .5), q, of(r, cols), { r: r() * 6 }); });
+export const house = (r, w, h, d, wall, roof) => [P('box', 0, h / 2, 0, w, h, d, wall), P('gable', 0, h, 0, w * 1.22, h * .62 + .06, d * 1.14, roof), P('box', 0, .13, d / 2, .13, .26, .03, '#6d4c3a'), P('box', w * .3, h * .62, d / 2, .1, .1, .03, '#f5dc93', { glow: 1 }), P('box', -w * .3, h * .62, d / 2, .1, .1, .03, '#f5dc93', { glow: 1 })];
+export const smoke = (x, y, z) => [0, .33, .66].map(p => P('ball', x, y, z, .11, .11, .11, '#f7f2e8', { anim: 'smoke', p, noShadow: 1 }));
+export const mill = r => [P('cyl', 0, .55, 0, .27, 1.1, .27, '#f1e6d0'), P('cone', 0, 1.28, 0, .36, .42, .36, '#b8583f'), ...[0, 1].map(i => P('box', 0, 1.05, .36, .12, 1.35, .03, '#fff8e8', { anim: 'spin', p: i * 1.5708 }))];
+export const G1 = ['#7fb04c', '#92bd55', '#6fa14a'], G2 = ['#86ab4f', '#76a04e', '#98b558'], G3 = ['#5f8f4e', '#6f9d50', '#4f8053', '#7ba656'], FALL = ['#e2a044', '#d98245', '#e8b957', '#cf6f4a'], PINE = ['#4c7a58', '#5a8658', '#416e55'], ROOF = ['#c4593f', '#cf6e48', '#b34d44', '#4f7b8c', '#d08a45'], WALL = ['#f4e8d0', '#efdcbc', '#f8f0e0'];
+
+export const two = f => [-1, 1].flatMap(f);
+export const wheel = (x, y, z, q, c = '#3f3a38') => [P('wheel', x, y, z, .2, q, q, c, { anim: 'wheel' }), P('wheel', x * 1.04, y, z, .2, q * .5, q * .5, '#f0c25a', { anim: 'wheel' })];
+export const TRACTOR = [P('rbox', 0, .66, .5, .56, .46, .98, '#cf4a38'), P('box', 0, .68, 1.0, .4, .3, .03, '#4a4442'), ...two(a => P('gem', a * .19, .74, 1.02, .07, .07, .05, '#ffe9a8', { glow: 1 })), P('rbox', 0, .66, -.32, .78, .5, .76, '#c24434'), P('box', 0, 1.14, -.32, .62, .52, .6, '#a9d3dc'), P('rbox', 0, 1.45, -.32, .82, .13, .82, '#cf4a38'), P('cyl', .17, 1.12, .62, .045, .55, .045, '#4a4442'), ...[0, .33, .66].map(p => P('ball', .17, 1.4, .62, .13, .13, .13, '#f7f2e8', { anim: 'smoke', p, noShadow: 1 })),
+      ...two(a => [...wheel(a * .5, .46, -.4, .46), ...wheel(a * .4, .28, .74, .28)]), P('box', 0, .42, -.98, 1.5, .09, .1, '#6f7f86'), ...[-.6, -.3, 0, .3, .6].map(x => P('tent', x, .2, -1.05, .1, .4, .1, '#8d9ba1'))];
