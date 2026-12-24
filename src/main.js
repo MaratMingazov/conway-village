@@ -4,6 +4,7 @@ import { createStart } from './starts.js';
 import { createScene } from './scene.js';
 import { createAbout } from './about.js';
 import { createMusic } from './music.js';
+import { createVisits } from './visits.js';
 import { DAY_LENGTH, START_HOUR } from './daylight.js';
 
 const STEP = 2.4; // seconds per generation
@@ -41,8 +42,10 @@ $('#clear').onclick = () => {
 
 createAbout();
 createMusic();
+const visits = createVisits();
 
 scene.onCellClick((x, y) => {
+  visits.firstClick();
   field = toggleCell(field, x, y);
   scene.sync(field, { eager: true });
 });

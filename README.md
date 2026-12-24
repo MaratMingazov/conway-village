@@ -6,7 +6,7 @@ Inspired by [Conway's Game of Life](https://en.wikipedia.org/wiki/Conway%27s_Gam
 
 ### [▶ Play in your browser](https://maratmingazov.github.io/conway-village/)
 
-[![A day on the island: morning, sunset, a night with lanterns in the flower garden, and morning again](docs/day.webp)](https://maratmingazov.github.io/conway-village/)
+[![Life: Village, a small floating island with houses, windmills, a lake and a flower garden at sunset](docs/preview.jpg)](https://maratmingazov.github.io/conway-village/)
 
 Every tile of the island is alive or empty, and every few seconds the island changes by three simple
 rules:
