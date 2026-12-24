@@ -2,23 +2,38 @@
 
 *A quiet island that lives by itself.*
 
+Inspired by [Conway's Game of Life](https://en.wikipedia.org/wiki/Conway%27s_Game_of_Life).
+
 ### [▶ Play in your browser](https://maratmingazov.github.io/conway-village/)
 
 [![A day on the island: morning, sunset, a night with lanterns in the flower garden, and morning again](docs/day.webp)](https://maratmingazov.github.io/conway-village/)
 
-This is [Conway's Game of Life](https://en.wikipedia.org/wiki/Conway%27s_Game_of_Life), told as a small
-island. Every tile is alive or empty, and every few seconds the island changes by three simple rules:
+Every tile of the island is alive or empty, and every few seconds the island changes by three simple
+rules:
 
 - 🌱 an empty tile with exactly 3 living neighbours comes alive
 - 🌳 a living tile with 2 or 3 living neighbours lives on
 - 🍂 any other living tile fades away
 
 Nobody tells the island what to build. Grass grows into trees where life settles down, and some shapes
-turn into something else: a hamlet, a lake, a windmill. A few are surprises, and you'll have to find
-them yourself.
+turn into something else.
 
 There is no score, no timer and no way to lose. Watch it, or click a tile to plant life. The ♪ button
 turns on calm music.
+
+## Try it
+
+Press Pause, plant a shape on free land, press Resume.
+
+| Plant this | And see |
+|:---:|---|
+| 🟩🟩<br>🟩🟩 | Four together: wait and see who moves in |
+| 🟩🟩🟩 | Three in a row: something starts to turn |
+| ⬜🟩🟩⬜<br>🟩⬜⬜🟩<br>⬜🟩🟩⬜ | A ring of six: something appears inside |
+
+Some shapes hide surprises. Can you find them?
+
+---
 
 The project is free and non-commercial, with no ads and nothing to buy. If you enjoy it, you can support
 me with a ⭐ on this repository or [buy me a coffee ☕](https://ko-fi.com/maratmingazov). It would make me
