@@ -14,6 +14,15 @@ const isIn = Uint8Array.from({ length: N * N }, (_, i) => +inside(i % N, i / N |
 // The rules only look at "age is not zero"; the numbers themselves are for the picture.
 export const emptyField = () => ({ age: new Int32Array(N * N), died: new Int32Array(N * N).fill(999) });
 
+// the player's move: a living cell is removed, an empty one comes alive
+export function toggleCell(field, x, y) {
+  if (!inside(x, y)) return field;
+  const next = { age: field.age.slice(), died: field.died.slice() }, i = y * N + x;
+  next.age[i] = field.age[i] ? 0 : 1;
+  next.died[i] = 999;
+  return next;
+}
+
 export function evolve({ age, died }) {
   const next = emptyField();
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {

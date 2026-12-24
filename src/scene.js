@@ -3,15 +3,17 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { N, C, edge, inside } from './life.js';
-import { VILLAGE, stage } from './look.js';
+import { ISLAND, stage } from './look.js';
 import { of } from './models.js';
 import { rng, seedOf } from './random.js';
 import { GEO, MAT, coloredInstances, createInstances } from './instances.js';
 import { createClouds, createBirds } from './scenery.js';
 import { createDaylight } from './daylight.js';
+import { createPointer } from './pointer.js';
 
 const RIM = 2.7; // width of the decorative rim around the playing field
-const O = new THREE.Object3D();
+const HOVER = new THREE.Color('#fff6e2');
+const O = new THREE.Object3D(), tint = new THREE.Color();
 const groundHeight = (x, y) => Math.round((Math.sin(x * .33 + 1) * Math.cos(y * .29) + Math.sin((x + y) * .19)) * 2) * .1;
 const spring = q => 1 + 2.2 * (q - 1) ** 3 + 1.2 * (q - 1) ** 2; // slight overshoot while growing
 const smooth = q => q * q * (3 - 2 * q);
@@ -24,11 +26,11 @@ function colored(parts, r) {
   return parts;
 }
 function cellModel(x, y, k) {
-  const r = seedOf(x, y, k + 1), parts = colored(VILLAGE.make(k, r), r);
-  return { parts, rot: k < 4 ? Math.floor(r() * 4) * 1.5708 : 0 }; // buildings follow the grid
+  const r = seedOf(x, y, k + 1), parts = colored(ISLAND.make[k](r), r);
+  return { parts, rot: r() * 6.28 };
 }
 function rimModel(x, y) {
-  const r = seedOf(x, y, 1), parts = colored(VILLAGE.deco(r), r);
+  const r = seedOf(x, y, 1), parts = colored(ISLAND.deco(r), r);
   return { parts, rot: r() * 6.28 };
 }
 
@@ -51,6 +53,8 @@ export function createScene({ calm }) {
   const clouds = createClouds(scene), birds = createBirds(scene);
   const daylight = createDaylight(scene, clouds.material, birds.material);
 
+  const pointer = createPointer(renderer.domElement, camera, tiles, tileMesh);
+
   function size() {
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
@@ -60,17 +64,18 @@ export function createScene({ calm }) {
   addEventListener('resize', size);
   size();
 
-  function drawTiles(dt) {
-    const f = 1 - Math.exp(-dt * 2.6);
+  function drawTiles(dt, hovered) {
+    const f = 1 - Math.exp(-dt * 2.6), quick = 1 - Math.exp(-dt * 14);
     O.rotation.set(0, 0, 0);
     O.scale.set(1, 1, 1);
     tiles.forEach((t, i) => {
       t.color.lerp(t.toColor, f);
-      t.top += (t.h + (t.play ? VILLAGE.lift[t.stage] : 0) - t.top) * f;
+      t.top += (t.h + (t.play ? ISLAND.lift[t.stage] : 0) - t.top) * f;
+      t.hover += ((t === hovered ? 1 : 0) - t.hover) * quick;
       O.position.set(t.X, t.top - .3, t.Z);
       O.updateMatrix();
       tileMesh.setMatrixAt(i, O.matrix);
-      tileMesh.setColorAt(i, t.color);
+      tileMesh.setColorAt(i, tint.copy(t.color).lerp(HOVER, t.hover * .6));
     });
     tileMesh.instanceMatrix.needsUpdate = tileMesh.instanceColor.needsUpdate = true;
   }
@@ -88,18 +93,19 @@ export function createScene({ calm }) {
   }
 
   return {
-    // compare field and picture: old things wither, new ones sprout, each with its own delay
-    sync(field, instant = false) {
+    // compare field and picture: old things wither, new ones sprout, each with its own delay.
+    // instant: skip the animation, eager: animate without the delay
+    sync(field, { instant = false, eager = false } = {}) {
       for (const t of tiles) if (t.play) {
-        const k = stage(field, t.i), palette = VILLAGE.tile[k];
+        const k = stage(field, t.i), palette = ISLAND.tile[k];
         t.toColor.set(palette[Math.floor(t.v * palette.length)]);
-        if (instant) { t.color.copy(t.toColor); t.top = t.h + VILLAGE.lift[k]; }
+        if (instant) { t.color.copy(t.toColor); t.top = t.h + ISLAND.lift[k]; }
         if (k === t.stage) continue;
-        if (t.thing) { t.thing.dying = true; t.thing.wait = t.v * .7; }
+        if (t.thing) { t.thing.dying = true; t.thing.wait = eager ? 0 : t.v * .7; }
         t.thing = null;
         t.stage = k;
-        if (k) {
-          t.thing = { tile: t, grown: instant ? 1 : 0, wait: instant ? 0 : .35 + t.v * .8, ...cellModel(t.x, t.y, k) };
+        if (ISLAND.make[k]) {
+          t.thing = { tile: t, grown: instant ? 1 : 0, wait: instant || eager ? 0 : .35 + t.v * .8, ...cellModel(t.x, t.y, k) };
           standing.add(t.thing);
         }
       }
@@ -107,7 +113,9 @@ export function createScene({ calm }) {
     // returns how dark it is, 0..1
     draw({ dt, time, runTime, hour }) {
       const night = daylight.update(hour, time);
-      drawTiles(dt);
+      const hovered = pointer.hovered();
+      controls.autoRotate = !calm && !hovered; // hold still while the player aims
+      drawTiles(dt, hovered);
       drawThings(dt, time, runTime);
       clouds.update(time);
       birds.update(time);
@@ -115,6 +123,7 @@ export function createScene({ calm }) {
       renderer.render(scene, camera);
       return night;
     },
+    onCellClick: f => pointer.onClick(t => f(t.x, t.y)),
     onFrame: f => renderer.setAnimationLoop(f),
   };
 }
@@ -128,17 +137,17 @@ function createGround(scene) {
     if (e >= RIM) continue;
     const play = inside(x, y), X = x - C, Z = y - C, h = groundHeight(x, y), depth = Math.max(0, 1 - Math.hypot(X, Z) / 18);
     // v: the tile's own random number, picks its shade and delays
-    const t = { x, y, X, Z, h, play, i: play ? y * N + x : -1, v: r(), top: h, stage: -1, thing: null, color: new THREE.Color(), toColor: new THREE.Color() };
+    const t = { x, y, X, Z, h, play, i: play ? y * N + x : -1, v: r(), top: h, hover: 0, stage: -1, thing: null, color: new THREE.Color(), toColor: new THREE.Color() };
     tiles.push(t);
     if (!play) {
-      t.color.set(of(r, VILLAGE.rim));
+      t.color.set(of(r, ISLAND.rim));
       t.toColor.copy(t.color);
       const m = rimModel(x, y);
       for (const p of m.parts) decor.put(p, X, h, Z, m.rot, 1, 0, 0);
     }
     const soil = 1.1 + depth * 2 + r() * .7, rock = 1 + depth * 8 + r() * 1.7;
-    under.push([X, h - .55 - soil / 2, Z, .985, soil, of(r, VILLAGE.soil)]);
-    if (e < .6) under.push([X, h - .5 - soil - rock / 2, Z, .965, rock, of(r, VILLAGE.rock)]);
+    under.push([X, h - .55 - soil / 2, Z, .985, soil, of(r, ISLAND.soil)]);
+    if (e < .6) under.push([X, h - .5 - soil - rock / 2, Z, .965, rock, of(r, ISLAND.rock)]);
   }
   decor.end();
 

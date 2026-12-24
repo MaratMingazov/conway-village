@@ -1,5 +1,5 @@
 // Ties everything together: the field, the clock, the buttons and the picture.
-import { emptyField, evolve } from './life.js';
+import { emptyField, evolve, toggleCell } from './life.js';
 import { createScene } from './scene.js';
 import { DAY_LENGTH, START_HOUR } from './daylight.js';
 
@@ -11,7 +11,7 @@ let field = emptyField(), generation = 0, startHour = START_HOUR;
 let playing = true, sinceStep = 0, last = 0, runTime = 0; // runTime: seconds without pauses
 
 const scene = createScene({ calm });
-scene.sync(field, true);
+scene.sync(field, { instant: true });
 
 /* ───────── Controls ───────── */
 function toggle() {
@@ -23,6 +23,11 @@ addEventListener('keydown', e => {
   if (e.code !== 'Space' || e.repeat || e.target === $('#play')) return; // a focused button handles Space itself
   e.preventDefault();
   toggle();
+});
+
+scene.onCellClick((x, y) => {
+  field = toggleCell(field, x, y);
+  scene.sync(field, { eager: true });
 });
 
 /* ───────── Clock ───────── */
