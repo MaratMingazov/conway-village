@@ -1,8 +1,9 @@
-// Ties everything together: the field, the clock, the buttons and the picture.
+// Ties everything together: the field, the time, the buttons and the picture.
 import { emptyField, evolve, toggleCell } from './life.js';
 import { createStart } from './starts.js';
 import { createScene } from './scene.js';
 import { createAbout } from './about.js';
+import { createMusic } from './music.js';
 import { DAY_LENGTH, START_HOUR } from './daylight.js';
 
 const STEP = 2.4; // seconds per generation
@@ -39,20 +40,12 @@ $('#clear').onclick = () => {
 };
 
 createAbout();
+createMusic();
 
 scene.onCellClick((x, y) => {
   field = toggleCell(field, x, y);
   scene.sync(field, { eager: true });
 });
-
-/* ───────── Clock ───────── */
-function showClock(hour, dark) {
-  const m = Math.floor(hour * 6) * 10; // in steps of 10 minutes, so the digits stay calm
-  const text = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  if ($('#clock').textContent === text) return;
-  $('#clock').textContent = text;
-  document.body.classList.toggle('dark', dark);
-}
 
 function step() {
   generation++;
@@ -73,7 +66,7 @@ scene.onFrame(ms => {
   }
   const hour = (startHour + (generation + sinceStep / STEP) / DAY_LENGTH * 24) % 24;
   const night = scene.draw({ dt, time: calm ? 0 : now, hour });
-  showClock(hour, night > .2);
+  document.body.classList.toggle('dark', night > .2); // light text on dark buttons
 });
 
 // for console debugging: life.hour = 20, life.live, life.put([15, 15], [16, 15]), life.skip(12),

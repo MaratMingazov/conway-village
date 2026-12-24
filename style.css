@@ -12,22 +12,23 @@ body.dark {
 html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe0d8; }
 canvas { display: block; touch-action: none; }
 
-#clock, #ui {
-  position: fixed; border-radius: 99px; background: var(--button);
+/* two groups: the island on the left, the page itself on the right */
+#ui { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; gap: 10px; width: max-content; }
+#ui div {
+  padding: 5px; border-radius: 99px; background: var(--button); white-space: nowrap;
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
 }
-#clock {
-  left: 24px; top: 24px; padding: 8px 18px;
-  font-size: 20px; font-variant-numeric: tabular-nums; letter-spacing: .04em;
-  color: var(--ink); transition: color 1s; pointer-events: none;
-}
-#ui { left: 50%; bottom: 24px; transform: translateX(-50%); padding: 5px; white-space: nowrap; width: max-content; }
 button {
   font: inherit; color: var(--ink); background: none; border: 0;
   padding: 9px 16px; border-radius: 99px; cursor: pointer; transition: background .3s;
 }
 button:hover, button:focus-visible { background: var(--button); outline: none; }
 #play { min-width: 88px; }
+#music { position: relative; font-size: 18px; line-height: 1; padding: 8px 15px; }
+#music[aria-pressed="false"]::after { /* crossed out while it is off */
+  content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 1.5px; border-radius: 1px;
+  background: currentColor; transform: translate(-50%, -50%) rotate(45deg);
+}
 
 #about {
   position: fixed; right: 24px; top: 24px; box-sizing: border-box; width: min(330px, calc(100vw - 32px)); max-height: calc(100dvh - 48px);
