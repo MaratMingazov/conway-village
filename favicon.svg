@@ -1,0 +1,11 @@
+<!-- A house on a tile of the island: the same colours as in the game, few shapes so that it reads at 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <path fill="#6f4a35" d="M1 20v5l15 7V27z"/>
+  <path fill="#8a5c40" d="M31 20v5l-15 7V27z"/>
+  <path fill="#8fb653" d="M16 13l15 7-15 7.500L1 20z"/>
+  <path fill="#f3e3c6" d="M7 12v8l9 4.300V14z"/>
+  <path fill="#d9c2a0" d="M25 12v8l-9 4.300V14z"/>
+  <path fill="#d9503c" d="M16 1L4.500 12.500 16 17.500z"/>
+  <path fill="#b33a2e" d="M16 1l11.500 11.500L16 17.500z"/>
+  <path fill="#ffcf5c" d="M18.800 16.800l3.400-1.600v3.800l-3.400 1.600z"/>
+</svg>
