@@ -1,0 +1,315 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Жизнь: Остров</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#cfe0d8}canvas{display:block;touch-action:none}
+#ui{--ink:#4b4a42;--bg:rgba(255,255,255,.45);--on:rgba(255,255,255,.88);position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:10px;font:500 14px ui-rounded,"SF Pro Rounded",system-ui,sans-serif;white-space:nowrap}
+#ui.dark{--ink:#cfdcf0;--bg:rgba(150,180,230,.13);--on:rgba(170,200,250,.26)}
+#ui>div{display:flex;gap:4px;padding:5px;border-radius:99px;background:var(--bg);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+button{font:inherit;color:var(--ink);background:none;border:0;padding:9px 16px;border-radius:99px;cursor:pointer;transition:background .3s}
+button:hover,button:focus-visible{background:var(--bg);outline:none}button[aria-pressed=true]{background:var(--on)}#play{min-width:88px}
+@media(max-width:560px){#ui{flex-direction:column-reverse;align-items:center}button{padding:9px 11px}}
+#carui{display:flex;gap:4px}#carui[hidden]{display:none}
+</style><body>
+<div id="ui"><div id="themes"></div><div><span id="carui"><button id="send">Пустить тракторы</button><button id="xray" aria-pressed="false">Показать клетки</button><button id="tempo">Быстрее</button></span><button id="play">Пауза</button></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* ───────── Правила Конвея ───────── */
+const N = 32, C = (N - 1) / 2, STEP = 2.4; // STEP: секунд на поколение
+const rng = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const edge = (x, y) => { const dx = x - C, dy = y - C, a = Math.atan2(dy, dx); return Math.hypot(dx, dy) - (13.6 + Math.sin(a * 3 + 1) * .9 + Math.sin(a * 5) * .6); };
+const inside = (x, y) => x >= 0 && y >= 0 && x < N && y < N && edge(x, y) < 0;
+const isIn = Uint8Array.from({ length: N * N }, (_, i) => +inside(i % N, i / N | 0));
+function evolve({ age, died }) {
+  const a = new Int32Array(N * N), d = new Int32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x, n = around(age, x, y), live = isIn[i] && (n === 3 || (n === 2 && age[i]));
+    a[i] = live ? age[i] + 1 : 0; d[i] = live ? 999 : age[i] ? 1 : Math.min(999, died[i] + 1);
+  }
+  return { age: a, died: d };
+}
+function around(age, x, y) { let n = 0; for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) if ((j || k) && x + k >= 0 && y + j >= 0 && x + k < N && y + j < N && age[(y + j) * N + x + k]) n++; return n; }
+let game, best = -1;
+for (let seed = 1; seed <= 40; seed++) { // выбираем выразительный стартовый момент
+  const r = rng(seed); let g = { age: Int32Array.from(isIn, v => +(v && r() < .36)), died: new Int32Array(N * N).fill(999) };
+  for (let i = 0; i < 30; i++) g = evolve(g);
+  const live = g.age.filter(a => a).length, old = g.age.filter(a => a > 7).length, score = live + 2 * Math.min(old, 45);
+  if (score > best) { best = score; game = g; }
+}
+const seen = []; const gust = rng(77);
+function tick() {
+  game = evolve(game);
+  if (T.cars) { if (++ticks % 6 === 0 && game.age.filter(a => a).length < 20) settlers(); drive(true); if (cars.some(e => !e.gone)) lonely = 0; else if (++lonely > 7) sendTractor(); return; }
+  const h = game.age.map(a => +!!a).join(''); // поле зациклилось: ветер приносит новые семена
+  if (seen.includes(h)) { const x = 9 + Math.floor(gust() * 13), y = 9 + Math.floor(gust() * 13); for (const [a, b] of [[1, 0], [2, 0], [0, 1], [1, 1], [1, 2]]) { const i = (y + b) * N + x + a; game.age[i] ||= 1; game.died[i] = 999; } seen.length = 0; }
+  seen.push(h); if (seen.length > 7) seen.shift();
+}
+// 1 росток, 2 подросшая, 3 старая, 4 недавно умерла, 5 след почти исчез, 0 пусто
+const stage = i => T.cars && claim[i] ? 5 + claim[i] : T.cars && !game.age[i] && trail[i] ? (trail[i] > 14 ? 4 : 5) : game.age[i] ? (game.age[i] < 3 ? 1 : game.age[i] < 8 ? 2 : 3) : game.died[i] < 4 ? 4 : game.died[i] < 9 ? 5 : 0;
+
+/* ───────── Глайдер: в каждой его клетке стоит маленький трактор (только Деревня) ───────── */
+const GL = [[1, 0], [2, 1], [0, 2], [1, 2], [2, 2]], DICT = new Map();
+const norm = c => { const x = Math.min(...c.map(p => p[0])), y = Math.min(...c.map(p => p[1])), X = Math.max(...c.map(p => p[0])), Y = Math.max(...c.map(p => p[1])); return { x, y, w: X - x, h: Y - y, key: c.map(p => (p[1] - y) * 64 + p[0] - x).sort((a, b) => a - b).join() }; };
+function stepSet(c) { const m = new Map(), live = new Set(c.map(String)); for (const [x, y] of c) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) if (j || k) { const q = [x + k, y + j] + ''; m.set(q, (m.get(q) || 0) + 1); } return [...m].filter(([q, n]) => n === 3 || (n === 2 && live.has(q))).map(([q]) => q.split(',').map(Number)); }
+for (let s = 0; s < 4; s++) { // все положения глайдера: фаза и направление
+  const c = [GL.map(([x, y]) => [s & 1 ? 2 - x : x, s & 2 ? 2 - y : y])]; for (let p = 0; p < 4; p++) c.push(stepSet(c[p]));
+  const a = norm(c[0]), b = norm(c[4]), vx = (b.x - a.x) / 4, vy = (b.y - a.y) / 4;
+  for (let p = 0; p < 4; p++) { const n = norm(c[p]); if (!DICT.has(n.key)) DICT.set(n.key, { vx, vy, ax: a.x + 1 + vx * p - n.x, ay: a.y + 1 + vy * p - n.y }); }
+}
+let cars = [], lonely = 0, ticks = 0; const claim = new Uint8Array(N * N), trail = new Int16Array(N * N), heading = new Float32Array(N * N);
+function findGliders() { // пять клеток нужной формы, рядом с которыми больше никого
+  const seen = new Uint8Array(N * N), out = [];
+  for (let i = 0; i < N * N; i++) if (game.age[i] && !seen[i]) {
+    const c = [[i % N, i / N | 0]]; seen[i] = 1;
+    for (let h = 0; h < c.length; h++) for (let j = -2; j < 3; j++) for (let k = -2; k < 3; k++) { const x = c[h][0] + k, y = c[h][1] + j, q = y * N + x; if (x >= 0 && y >= 0 && x < N && y < N && game.age[q] && !seen[q]) { seen[q] = 1; c.push([x, y]); } }
+    if (c.length !== 5) continue; const n = norm(c), d = DICT.get(n.key); if (d) out.push({ vx: d.vx, vy: d.vy, x: n.x + d.ax, y: n.y + d.ay, cells: c });
+  }
+  return out;
+}
+function drive(advance) {
+  const found = findGliders();
+  for (const e of cars) if (!e.gone) {
+    if (advance) { e.x += e.vx; e.y += e.vy; e.seen++; }
+    const m = found.findIndex(q => q.vx === e.vx && q.vy === e.vy && Math.hypot(q.x - e.x, q.y - e.y) < .3);
+    if (m < 0) { e.gone = true; continue; } e.cells = found.splice(m, 1)[0].cells;
+  }
+  cars = cars.filter(e => !e.gone); for (const q of found) cars.push({ ...q, seen: 0 });
+  claim.fill(0); for (let i = 0; i < N * N; i++) if (trail[i] && advance) trail[i]--;
+  for (const e of cars) if (!e.gone && e.seen >= 2) {
+    for (const [x, y] of e.cells) { claim[y * N + x] = 1; heading[y * N + x] = Math.atan2(e.vx, e.vy); trail[y * N + x] = 36; }
+  }
+}
+function route() { // где глайдер проедет дальше всего, никого не задев
+  const free = (x, y) => { for (let j = -4; j < 5; j++) for (let k = -4; k < 5; k++) if (inside(x + k, y + j) && game.age[(y + j) * N + x + k]) return false; return true; };
+  let best = { k: 0, w: 0 };
+  for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) for (let f = 0; f < 4; f++) {
+    const dx = f & 1 ? -1 : 1, dy = f & 2 ? -1 : 1; if (![-2, 2].every(a => inside(x + a, y + a) && inside(x + a, y - a))) continue;
+    let k = 0; while (inside(x + dx * k, y + dy * k) && free(x + dx * k, y + dy * k)) k++; const w = k + Math.random() * 3; if (k && w > best.w) best = { x, y, f, k, w };
+  }
+  return best;
+}
+function sendTractor() {
+  const b = route(); if (b.k < (lonely > 20 ? 1 : 5)) return false; // совсем застряли: пусть заденет дома, деревня перестроится
+  for (const [a, c] of GL) { const i = (b.y - 1 + (b.f & 2 ? 2 - c : c)) * N + b.x - 1 + (b.f & 1 ? 2 - a : a); game.age[i] = 1; game.died[i] = 999; }
+  drive(false); const e = cars.find(e => !e.gone && Math.hypot(e.x - b.x, e.y - b.y) < 1.2); if (e) e.seen = 9; drive(false); lonely = 0; return true;
+}
+// деревня опустела: на свободном месте селится устойчивый хутор (блок, улей, мигалка или пруд)
+const FARMS = [[[0, 0], [1, 0], [0, 1], [1, 1]], [[1, 0], [2, 0], [0, 1], [3, 1], [1, 2], [2, 2]], [[0, 1], [1, 1], [2, 1]], [[1, 0], [2, 0], [0, 1], [3, 1], [0, 2], [3, 2], [1, 3], [2, 3]]];
+function settlers() {
+  for (let n = 0; n < 25; n++) {
+    const x = 3 + Math.floor(Math.random() * (N - 6)), y = 3 + Math.floor(Math.random() * (N - 6)); let ok = true;
+    for (let j = -3; j < 7 && ok; j++) for (let k = -3; k < 7; k++) { const q = (y + j) * N + x + k; const core = j > -2 && j < 5 && k > -2 && k < 5; if (inside(x + k, y + j) ? game.age[q] || claim[q] : core) { ok = false; break; } }
+    for (const e of cars) if (!e.gone) { const dx = x + 1.5 - e.x, dy = y + 1.5 - e.y, sx = Math.sign(e.vx), sy = Math.sign(e.vy); if (dx * sx + dy * sy > -6 && Math.abs(dx * sy - dy * sx) < 9) ok = false; } // не строиться на пути трактора
+    if (!ok) continue; const put = FARMS[Math.floor(Math.random() * 4)].map(([a, b]) => (y + b) * N + x + a), was = put.map(i => game.died[i]);
+    for (const i of put) { game.age[i] = 1; game.died[i] = 999; }
+    if (route().k >= 12) return; // проезд через всё поле остался
+    put.forEach((i, j) => { game.age[i] = 0; game.died[i] = was[j]; });
+  }
+}
+const wild = game; let calmGame = null;
+function settle() { // спокойная деревня: всё уже устоялось, есть где проехать
+  let top = -1, pick; for (let seed = 1; seed <= 24; seed++) { const r = rng(seed * 7); game = { age: Int32Array.from(isIn, v => +(v && r() < .3)), died: new Int32Array(N * N).fill(999) }; for (let i = 0; i < 130; i++) game = evolve(game); const v = Math.min(48, game.age.filter(a => a).length) + 3 * Math.min(16, route().k); if (v > top) { top = v; pick = game; } }
+  return pick;
+}
+
+/* ───────── Детали: P(форма, позиция, размер, цвет, опции) ───────── */
+const P = (geo, x, y, z, sx, sy, sz, c, o = {}) => ({ geo, x, y, z, sx, sy, sz, c, ...o });
+const of = (r, a) => a[Math.floor(r() * a.length)];
+const grass = (r, n, cols, h = .34, sp = .36) => Array.from({ length: n }, () => { const q = h * (.7 + r() * .6); return P('blade', (r() - .5) * 2 * sp, q / 2, (r() - .5) * 2 * sp, .07, q, .07, of(r, cols), { sway: .16 }); });
+const flowers = (r, n, cols) => Array.from({ length: n }, () => { const x = (r() - .5) * .8, z = (r() - .5) * .8, f = .065 + r() * .04; return [P('blade', x, .1, z, .03, .2, .03, '#8ba953'), P('gem', x, .2, z, f, f * .7, f, of(r, cols))]; }).flat();
+const pine = (r, S, cols) => { const c = of(r, cols); return [P('cyl', 0, .25 * S, 0, .1 * S, .5 * S, .1 * S, '#7c5a42'), ...[0, 1, 2].map(i => P('cone', 0, (.75 + i * .42) * S, 0, (.5 - i * .12) * S, .7 * S, (.5 - i * .12) * S, c, { sway: .03, r: i }))]; };
+const leafy = (r, S, cols) => { const c = of(r, cols); return [P('cyl', 0, .3 * S, 0, .09 * S, .7 * S, .09 * S, '#8a6548'), P('ball', 0, 1.02 * S, 0, .48 * S, .54 * S, .48 * S, c, { sway: .03, r: r() * 6 }), P('ball', .2 * S, 1.32 * S, .1 * S, .3 * S, .3 * S, .3 * S, c, { sway: .03 })]; };
+const bush = (r, cols, n = 3) => Array.from({ length: n }, (_, i) => { const q = .21 + r() * .1, a = i * 2.1 + r(); return P('ball', Math.cos(a) * .19, q * .75, Math.sin(a) * .19, q, q * .92, q, of(r, cols), { r: a, sway: .03 }); });
+const rocks = (r, cols) => Array.from({ length: 3 }, () => { const q = .15 + r() * .28; return P('gem', (r() - .5) * .6, q * .5, (r() - .5) * .6, q, q * (.8 + r() * .5), q, of(r, cols), { r: r() * 6 }); });
+const house = (r, w, h, d, wall, roof) => [P('box', 0, h / 2, 0, w, h, d, wall), P('gable', 0, h, 0, w * 1.22, h * .62 + .06, d * 1.14, roof), P('box', 0, .13, d / 2, .13, .26, .03, '#6d4c3a'), P('box', w * .3, h * .62, d / 2, .1, .1, .03, '#f5dc93', { glow: 1 }), P('box', -w * .3, h * .62, d / 2, .1, .1, .03, '#f5dc93', { glow: 1 })];
+const smoke = (x, y, z) => [0, .33, .66].map(p => P('ball', x, y, z, .11, .11, .11, '#f7f2e8', { anim: 'smoke', p, noShadow: 1 }));
+const mill = r => [P('cyl', 0, .55, 0, .27, 1.1, .27, '#f1e6d0'), P('cone', 0, 1.28, 0, .36, .42, .36, '#b8583f'), ...[0, 1].map(i => P('box', 0, 1.05, .36, .12, 1.35, .03, '#fff8e8', { anim: 'spin', p: i * 1.5708 }))];
+const G1 = ['#7fb04c', '#92bd55', '#6fa14a'], G2 = ['#86ab4f', '#76a04e', '#98b558'], G3 = ['#5f8f4e', '#6f9d50', '#4f8053', '#7ba656'], FALL = ['#e2a044', '#d98245', '#e8b957', '#cf6f4a'], PINE = ['#4c7a58', '#5a8658', '#416e55'], ROOF = ['#c4593f', '#cf6e48', '#b34d44', '#4f7b8c', '#d08a45'], WALL = ['#f4e8d0', '#efdcbc', '#f8f0e0'];
+const FLOW = ['#fbf5e8', '#ee9f9c', '#f5c6b4', '#c5a3d8'];
+
+const two = f => [-1, 1].flatMap(f);
+const wheel = (x, y, z, q, c = '#3f3a38') => [P('wheel', x, y, z, .2, q, q, c, { anim: 'wheel' }), P('wheel', x * 1.04, y, z, .2, q * .5, q * .5, '#f0c25a', { anim: 'wheel' })];
+const TRACTOR = [P('rbox', 0, .66, .5, .56, .46, .98, '#cf4a38'), P('box', 0, .68, 1.0, .4, .3, .03, '#4a4442'), ...two(a => P('gem', a * .19, .74, 1.02, .07, .07, .05, '#ffe9a8', { glow: 1 })), P('rbox', 0, .66, -.32, .78, .5, .76, '#c24434'), P('box', 0, 1.14, -.32, .62, .52, .6, '#a9d3dc'), P('rbox', 0, 1.45, -.32, .82, .13, .82, '#cf4a38'), P('cyl', .17, 1.12, .62, .045, .55, .045, '#4a4442'), ...[0, .33, .66].map(p => P('ball', .17, 1.4, .62, .13, .13, .13, '#f7f2e8', { anim: 'smoke', p, noShadow: 1 })),
+      ...two(a => [...wheel(a * .5, .46, -.4, .46), ...wheel(a * .4, .28, .74, .28)]), P('box', 0, .42, -.98, 1.5, .09, .1, '#6f7f86'), ...[-.6, -.3, 0, .3, .6].map(x => P('tent', x, .2, -1.05, .1, .4, .1, '#8d9ba1'))];
+
+/* ───────── Четыре острова ───────── */
+const DAY = { sky: ['#a4ccd6', '#dbe6d6', '#f7dfbf'], hemi: ['#d8ecf5', '#a98a5c', 1.7], sun: ['#ffd9a0', 3.1, [-24, 27, 12]], soil: ['#b98a5b', '#ad7f53', '#c09466'], rock: ['#93806f', '#9d8a78', '#877466'], cloud: ['#fffaf0', '#e9d9c4', .25], birds: true };
+const THEMES = [
+  { ...DAY, name: 'Роща', lift: [0, .06, .12, .18, 0, 0],
+    tile: [['#bcc772', '#c4cc7c', '#b6c36d', '#c9cf83'], ['#93b757'], ['#7fa84f'], ['#6b9a4c'], ['#c3cd7d'], ['#c1ca79']], rim: ['#9db262', '#a6b968', '#93a95d'],
+    make(k, r) {
+      if (k === 1) return grass(r, 11, G1, .42);
+      if (k === 2) return [...bush(r, G2), ...grass(r, 3, G1, .3)];
+      if (k === 3) { const S = .95 + r() * .4; return r() < .45 ? pine(r, S, G3) : leafy(r, S, r() < .4 ? FALL : G3); }
+      return flowers(r, k === 4 ? 8 : 3, FLOW);
+    },
+    deco: r => r() < .42 ? pine(r, .75 + r() * .45, PINE) : r() < .45 ? rocks(r, ['#a89c8b', '#b7ab99']) : grass(r, 4, G1, .25) },
+
+  { ...DAY, name: 'Деревня', cars: true, sky: ['#9cc4d4', '#e6e3cf', '#f8d3ae'], lift: [0, .04, .08, .14, 0, 0, .03, 0],
+    tile: [['#b3c46c', '#bcca75', '#adbf67', '#c0cb79'], ['#cbb98a'], ['#d3bd90'], ['#d9c49b'], ['#e3bf5f', '#dcb755'], ['#cdc36b'], ['#c9a765'], ['#c2bf6b']], rim: ['#9db262', '#a6b968', '#93a95d'],
+    make(k, r) {
+      if (k === 6) return TRACTOR.map(p => ({ ...p, x: p.x * .46, y: p.y * .46, z: p.z * .46 + .04, sx: p.sx * .46, sy: p.sy * .46, sz: p.sz * .46 }));
+      if (k === 1) return [P('tent', 0, .24, 0, .4, .5, .4, of(r, ['#f3e3c3', '#e9b98c', '#d9d8c0']), { r: .785 }), P('gem', .3, .05, .3, .07, .08, .07, '#ff9d42', { glow: 1 })];
+      if (k === 2) return house(r, .56, .36, .5, of(r, WALL), of(r, ROOF));
+      if (k === 3) { if (r() < .14) return mill(r); const h = .62 + r() * .25; return [...house(r, .66, h, .58, of(r, WALL), of(r, ROOF)), P('box', .2, h + .28, -.12, .11, .42, .11, '#9b7462'), ...smoke(.2, h + .55, -.12)]; }
+      return k === 4 ? grass(r, 20, ['#e8c25c', '#dcae48', '#f0d07a'], .3, .44) : grass(r, 7, ['#dcc466', '#c3c266'], .2, .44);
+    },
+    deco: r => r() < .38 ? leafy(r, .8 + r() * .4, r() < .25 ? FALL : G3) : r() < .3 ? pine(r, .9, PINE) : r() < .3 ? [P('cyl', 0, .18, 0, .24, .34, .24, '#e2ba5c'), P('cone', 0, .42, 0, .28, .2, .28, '#d3a548')] : grass(r, 3, G1, .22) },
+
+  { ...DAY, name: 'Архипелаг', sky: ['#8fc6dc', '#d3e8e4', '#fbe6c8'], sea: true, lift: [0, .1, .26, .42, -.04, 0],
+    tile: [['#4f9fb8', '#549fba', '#4a99b4'], ['#f0dcaa'], ['#a5c263'], ['#86ad55'], ['#92d8cb'], ['#70bfc2']], near: '#6fc3c4', rim: ['#4390ad', '#4692b0'], soil: ['#3c86a3', '#3a7f9d', '#418da8'],
+    make(k, r) {
+      const beach = P('rbox', 0, -.42, 0, 1.2, .5, 1.2, '#f3dfae');
+      if (k === 1) return [beach, ...grass(r, 3, G1, .22, .25), P('gem', .22, .04, -.2, .07, .05, .07, '#fff4e6')];
+      if (k === 2) return [beach, ...bush(r, G2, 2), ...grass(r, 4, G1, .25)];
+      if (k === 3) { if (r() < .13) return [beach, P('cyl', 0, .5, 0, .2, 1, .2, '#fbf4e6'), P('cyl', 0, .55, 0, .205, .24, .205, '#d25f4b'), P('cyl', 0, 1.08, 0, .13, .18, .13, '#ffe08a', { glow: 1 }), P('cone', 0, 1.27, 0, .2, .2, .2, '#d25f4b')]; const S = .85 + r() * .35; return [beach, ...(r() < .4 ? pine(r, S, G3) : leafy(r, S, G3))]; }
+      return Array.from({ length: k === 4 ? 3 : 1 }, () => P('disc', (r() - .5) * .8, .012, (r() - .5) * .8, .05 + r() * .09, 1, .05 + r() * .09, '#f4fffb', { noShadow: 1 }));
+    },
+    deco: r => r() < .13 ? rocks(r, ['#8f9a98', '#a3aca6']) : r() < .045 ? [P('box', 0, .07, 0, .26, .16, .62, '#a8683f', { anim: 'bob' }), P('box', 0, .5, 0, .03, .8, .03, '#7c5a42', { anim: 'bob' }), P('tent', 0, .55, .12, .03, .62, .3, '#fff8ea', { anim: 'bob' })] : [] },
+
+  { name: 'Ночные огни', dark: true, bloom: true, sky: ['#0c1430', '#1d2a52', '#46466f'], hemi: ['#6d86c9', '#3a3358', 1.9], sun: ['#a9c3ff', 2.1, [-20, 30, -8]], soil: ['#4d4358', '#463d52', '#544960'], rock: ['#3c3a50', '#434057', '#363449'], cloud: ['#5b6594', '#2c3462', .5], lift: [0, .05, .1, .16, 0, 0],
+    tile: [['#34504f', '#385553', '#304a4b'], ['#3c6a5f'], ['#47695a'], ['#5d6148'], ['#38575a'], ['#365254']], rim: ['#2a4148', '#2d464b'],
+    make(k, r) {
+      const pool = (s, c) => P('pool', 0, .015, 0, s, 1, s, c, { noShadow: 1 });
+      if (k === 1) return [pool(1.9, '#1d6f66'), ...[0, 1, 2].map(i => { const a = i * 2.1 + r(), q = .1 + r() * .06, h = .14 + r() * .16; return [P('cyl', Math.cos(a) * .2, h / 2, Math.sin(a) * .2, .03, h, .03, '#b9e8dc'), P('dome', Math.cos(a) * .2, h, Math.sin(a) * .2, q, q * .9, q, '#5ff0cf', { glow: 1.25 })]; }).flat()];
+      if (k === 2) return [pool(2.4, '#2f56a0'), ...[0, 1].map(i => { const h = .34 + r() * .16 - i * .14, q = .25 - i * .08, x = i * .3 - .1, z = i * .2 - .08; return [P('cyl', x, h / 2, z, .05, h, .05, '#cfd8ff'), P('dome', x, h, z, q, q * .85, q, '#7fa8ff', { glow: 1.3 })]; }).flat()];
+      if (k === 3) { const S = .9 + r() * .35; return [pool(3.6, '#8a4a18'), P('cyl', 0, .4 * S, 0, .07 * S, .8 * S, .07 * S, '#6b4c48'), P('ball', 0, 1.02 * S, 0, .4 * S, .46 * S, .4 * S, of(r, ['#ffb45c', '#ffa04e', '#ffc774']), { glow: 1.3, sway: .04 })]; }
+      return Array.from({ length: k === 4 ? 5 : 2 }, () => P('gem', (r() - .5) * .8, .25 + r() * .5, (r() - .5) * .8, .035, .035, .035, k === 4 ? '#ffd98a' : '#9fd8c8', { glow: 1.5, anim: 'fly', p: r() * 6, noShadow: 1 }));
+    },
+    deco: r => r() < .45 ? pine(r, .8 + r() * .5, ['#2c4a55', '#27424f', '#33535a']) : r() < .3 ? rocks(r, ['#4b4c66', '#565873']) : [] },
+];
+
+/* ───────── Сцена ───────── */
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const cam = new THREE.PerspectiveCamera(28, 1, 1, 300); cam.position.set(26, 43, 44);
+const ctl = new OrbitControls(cam, renderer.domElement);
+Object.assign(ctl, { enableDamping: true, autoRotate: !calm, autoRotateSpeed: .2, maxPolarAngle: 1.35, minDistance: 18, maxDistance: 100 }); ctl.target.set(0, -2.5, 0);
+
+const tri = new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(0, 1)]);
+const GEO = {
+  wheel: new THREE.CylinderGeometry(1, 1, 1, 9).rotateZ(Math.PI / 2),
+  box: new THREE.BoxGeometry(1, 1, 1), rbox: new RoundedBoxGeometry(1, 1, 1, 2, .09), cone: new THREE.ConeGeometry(1, 1, 8), tent: new THREE.ConeGeometry(1, 1, 4), blade: new THREE.ConeGeometry(1, 1, 4),
+  ball: new THREE.IcosahedronGeometry(1, 1), gem: new THREE.IcosahedronGeometry(1, 0), cyl: new THREE.CylinderGeometry(.85, 1, 1, 10), dome: new THREE.SphereGeometry(1, 12, 6, 0, 6.2832, 0, 1.5708),
+  disc: new THREE.CylinderGeometry(1, 1, .01, 12), pool: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), gable: new THREE.ExtrudeGeometry(tri, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5),
+};
+const canvasTex = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const halo = canvasTex(128, 128, g => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, '#fff'); q.addColorStop(.35, '#777'); q.addColorStop(.7, '#1c1c1c'); q.addColorStop(1, '#000'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); });
+const M = { std: new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), smooth: new THREE.MeshStandardMaterial({ roughness: .92 }), water: new THREE.MeshStandardMaterial({ roughness: .38 }), glow: new THREE.MeshBasicMaterial(), pool: new THREE.MeshBasicMaterial({ map: halo, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }) };
+const O = new THREE.Object3D(); O.rotation.order = 'YXZ';
+const seedOf = (x, y, k) => rng(Math.imul(x + 9, 73856093) ^ Math.imul(y + 9, 19349663) ^ Math.imul(k, 83492791));
+const ground = (x, y) => Math.round((Math.sin(x * .33 + 1) * Math.cos(y * .29) + Math.sin((x + y) * .19)) * 2) * .1;
+
+let wildGame = wild, T, scene, composer, bloom, tiles, tileMesh, dyn, clouds, birds, objs;
+function pool(cap) { // инстансы, которые заполняются заново
+  const map = new Map();
+  return { begin() { for (const m of map.values()) m.count = 0; },
+    put(p, X, Y, Z, rot, g, t) {
+      const key = p.geo + (p.glow ? 'G' : '') + (p.noShadow ? 'N' : ''); let me = map.get(key);
+      if (!me) { me = new THREE.InstancedMesh(GEO[p.geo], p.geo === 'pool' ? M.pool : p.glow ? M.glow : M.std, cap); me.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); me.castShadow = !p.noShadow && !p.glow; me.receiveShadow = !p.glow; me.frustumCulled = false; me.count = 0; map.set(key, me); scene.add(me); }
+      if (me.count >= cap) return;
+      const c = Math.cos(rot), s = Math.sin(rot); let x = p.x * c + p.z * s, y = p.y, z = -p.x * s + p.z * c, k = g, rz = 0; const rx = p.anim === 'wheel' ? wt * 2 : 0;
+      if (p.sway) { rz = -Math.sin(t * 1.1 + X * .35 + Z * .25) * p.sway; x -= rz * p.y * .6; }
+      if (p.anim === 'smoke') { const q = (t * .22 + p.p) % 1; y += q * .9; x += q * .3; k *= Math.sin(q * Math.PI) * (.6 + q); }
+      else if (p.anim === 'spin') rz = t * .7 + p.p;
+      else if (p.anim === 'bob') y += Math.sin(t * .9 + X) * .04;
+      else if (p.anim === 'fly') { x += Math.sin(t * .5 + p.p) * .3; y += Math.sin(t * .7 + p.p * 2) * .2; z += Math.cos(t * .4 + p.p) * .3; k *= .65 + .5 * Math.sin(t * 1.6 + p.p * 3); }
+      O.position.set(X + x * g, Y + y * g, Z + z * g); O.rotation.set(rx, rot + (p.r || 0), rz); O.scale.set(p.sx * k, p.sy * k, p.sz * k); O.updateMatrix();
+      me.setMatrixAt(me.count, O.matrix); me.setColorAt(me.count++, p.col);
+    },
+    end() { for (const m of map.values()) { m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } } };
+}
+function model(x, y, k, deco) {
+  const r = seedOf(x, y, k + 1), parts = (deco ? T.deco(r) : T.make(k, r));
+  for (const p of parts) { p.col = new THREE.Color(p.c); if (p.glow) p.col.multiplyScalar(T.bloom ? p.glow * 1.25 : 1); else if (p.geo !== 'pool') p.col.offsetHSL((r() - .5) * .02, 0, (r() - .5) * .04); }
+  return { parts, rot: T.name === 'Деревня' && !deco && k < 4 ? Math.floor(r() * 4) * 1.5708 : k === 3 || k === 2 || deco ? r() * 6.28 : 0 };
+}
+// деревья можно крутить как угодно, а пляж под клеткой должен лежать по сетке
+const fixRot = o => { if (T.sea) o.rot = 0; return o; };
+
+function build(theme) {
+  if (T?.cars) calmGame = game; else if (T) wildGame = game; if (!theme.cars) game = wildGame;
+  if (scene) scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); if (composer) { composer.dispose(); bloom.dispose(); composer = null; }
+  T = theme; scene = new THREE.Scene(); objs = new Set();
+  scene.background = canvasTex(1024, 1024, g => { const q = g.createLinearGradient(0, 0, 0, 1024); T.sky.forEach((c, i) => q.addColorStop(i / 2, c)); g.fillStyle = q; g.fillRect(0, 0, 1024, 1024); if (T.dark) { const r = rng(5); for (let i = 0; i < 260; i++) { g.globalAlpha = .15 + r() * .6; g.fillStyle = '#dfe8ff'; g.beginPath(); g.ellipse(r() * 1024, r() * r() * 900, .5 + r() * .5, .9 + r(), 0, 0, 7); g.fill(); } } });
+  scene.add(new THREE.HemisphereLight(...T.hemi));
+  const sun = new THREE.DirectionalLight(T.sun[0], T.sun[1]); sun.position.set(...T.sun[2]); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 5; sun.shadow.normalBias = .04;
+  Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 95 }); scene.add(sun);
+  // земля: игровое поле и декоративная кромка
+  tiles = []; const r = rng(3), under = [], still = pool(2600); still.begin();
+  for (let y = -5; y < N + 5; y++) for (let x = -5; x < N + 5; x++) {
+    const e = edge(x, y); if (e >= 2.7) continue;
+    const play = inside(x, y), X = x - C, Z = y - C, h = T.sea ? 0 : ground(x, y), k = Math.max(0, 1 - Math.hypot(X, Z) / 18);
+    const t = { x, y, X, Z, h, play, i: play ? y * N + x : -1, key: -1, v: r(), y0: h, c: new THREE.Color(), to: new THREE.Color(), obj: null }; tiles.push(t);
+    if (!play) { t.c.set(of(r, T.rim)); t.to.copy(t.c); const m = model(x, y, 0, true); for (const p of m.parts) still.put(p, X, h, Z, m.rot, 1, 0); }
+    const a = 1.1 + k * 2 + r() * .7, b = 1 + k * 8 + r() * 1.7;
+    under.push([X, h - .55 - a / 2, Z, .985, a, of(r, T.soil)]); if (e < .6) under.push([X, h - .5 - a - b / 2, Z, .965, b, of(r, T.rock)]);
+  }
+  still.end();
+  const um = new THREE.InstancedMesh(GEO.box, M.std, under.length), col = new THREE.Color(); O.rotation.set(0, 0, 0);
+  under.forEach(([X, Y, Z, w, h, c], i) => { O.position.set(X, Y, Z); O.scale.set(w, h, w); O.updateMatrix(); um.setMatrixAt(i, O.matrix); um.setColorAt(i, col.set(c)); }); um.receiveShadow = um.castShadow = true; scene.add(um);
+  tileMesh = new THREE.InstancedMesh(new RoundedBoxGeometry(.985, .6, .985, 2, .07), T.sea ? M.water : M.smooth, tiles.length); tileMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(tiles.length * 3), 3); tileMesh.castShadow = tileMesh.receiveShadow = true; tileMesh.frustumCulled = false; scene.add(tileMesh);
+  dyn = pool(7000);
+  // облака и птицы
+  clouds = []; const cr = rng(8), cm = new THREE.MeshStandardMaterial({ color: T.cloud[0], roughness: 1, emissive: T.cloud[1], emissiveIntensity: T.cloud[2] }), puff = new THREE.IcosahedronGeometry(1, 3);
+  for (let i = 0; i < 9; i++) { const g = new THREE.Group(), n = 4 + Math.floor(cr() * 3); for (let j = 0; j < n; j++) { const m = new THREE.Mesh(puff, cm), q = 1.35 - Math.abs(j - (n - 1) / 2) * .3 + cr() * .3; m.scale.set(q * 1.25, q * .72, q); m.position.set((j - (n - 1) / 2) * 1.3, q * .3, (cr() - .5) * .9); g.add(m); } g.userData = { a: i / 9 * 6.283 + cr() * .4, r: 25 + cr() * 13, y: -12 + cr() * 8 }; clouds.push(g); scene.add(g); }
+  birds = []; if (T.birds) { const bm = new THREE.MeshBasicMaterial({ color: '#fffdf5', side: THREE.DoubleSide }); for (let i = 0; i < 5; i++) { const g = new THREE.Group(); g.userData.w = [1, -1].map(d => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.13, 0, 0, .13, d * .5, 0, .08], 3)); const m = new THREE.Mesh(q, bm); g.add(m); return m; }); birds.push(g); scene.add(g); } }
+  if (T.bloom) { composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); composer.addPass(new RenderPass(scene, cam)); bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .5, .65, .85); composer.addPass(bloom); composer.addPass(new OutputPass()); }
+  if (T.cars) { calmGame ||= settle(); game = calmGame; if (!cars.some(e => !e.gone)) sendTractor(); drive(false); }
+  sync(true); size();
+}
+// сравнить поле с картинкой: старое увядает, новое прорастает, каждое со своей задержкой
+function sync(now) {
+  for (const t of tiles) if (t.play) {
+    const k = stage(t.i), pal = T.tile[k]; t.to.set(k === 0 && T.near && around(game.age, t.x, t.y) ? T.near : pal[Math.floor(t.v * pal.length)]); if (now) t.c.copy(t.to);
+    if (k === t.key) continue;
+    if (t.obj) { t.obj.dying = true; t.obj.wait = t.v * .7; } t.obj = null; t.key = k;
+    if (k) { t.obj = { t, g: now ? 1 : 0, wait: now ? 0 : .35 + t.v * .8, ...fixRot(model(t.x, t.y, k)) }; if (k === 6) t.obj.rot = heading[t.i]; objs.add(t.obj); }
+    if (now) t.y0 = t.h + T.lift[k];
+  }
+}
+function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); } cam.aspect = w / h; cam.fov = cam.aspect < 1 ? 50 : 28; cam.updateProjectionMatrix(); }
+addEventListener('resize', size);
+
+/* ───────── Кнопки ───────── */
+let playing = true, acc = 0, last = 0, wt = 0, fast = false, xray = false, xr = 0; const HOT = new THREE.Color('#e8623c'), PALE = new THREE.Color('#fff6e2');
+const $ = q => document.querySelector(q);
+THEMES.forEach((t, i) => { const b = document.createElement('button'); b.textContent = t.name; b.onclick = () => show(i); $('#themes').append(b); });
+function show(i) { build(THEMES[i]); [...$('#themes').children].forEach((b, j) => b.setAttribute('aria-pressed', i === j)); $('#ui').classList.toggle('dark', !!T.dark); $('#carui').hidden = !T.cars; history.replaceState(null, '', '#' + (i + 1)); }
+const toggle = () => { playing = !playing; $('#play').textContent = playing ? 'Пауза' : 'Оживить'; };
+$('#play').onclick = toggle;
+addEventListener('keydown', e => { if (THEMES[e.key - 1]) show(e.key - 1); if (e.code === 'Space') { e.preventDefault(); toggle(); } });
+$('#send').onclick = () => { if (sendTractor()) { sync(); if (!playing) toggle(); } else { $('#send').textContent = 'Пока негде проехать'; setTimeout(() => $('#send').textContent = 'Пустить тракторы', 1800); } };
+$('#tempo').onclick = () => { fast = !fast; $('#tempo').textContent = fast ? 'Медленнее' : 'Быстрее'; };
+$('#xray').onclick = () => { xray = !xray; $('#xray').setAttribute('aria-pressed', xray); };
+show(Math.min(THEMES.length, Math.max(1, +location.hash.slice(1) || 2)) - 1);
+
+const col0 = new THREE.Color();
+const back = q => 1 + 2.2 * (q - 1) ** 3 + 1.2 * (q - 1) ** 2; // лёгкая пружинка при росте
+renderer.setAnimationLoop(ms => {
+  const now = ms / 1000, dt = Math.min(.05, now - last), t = calm ? 0 : now; last = now;
+  const pace = T.cars ? (fast ? 1 : STEP) : STEP; if (playing) wt += dt * (fast ? 2.5 : 1);
+  if (playing && (acc += dt) > pace) { acc = 0; tick(); sync(); } xr += ((T.cars && xray ? 1 : 0) - xr) * (1 - Math.exp(-dt * 5)); const small = 1 - xr;
+  const f = 1 - Math.exp(-dt * 2.6);
+  tiles.forEach((q, i) => { q.c.lerp(q.to, f); q.y0 += (q.h + (q.play ? T.lift[q.key] : 0) - q.y0) * f; q.top = q.y0 + (T.sea && !(q.key > 0 && q.key < 4) ? Math.sin(t * .8 + q.X * .55 + q.Z * .35) * .045 : 0); O.rotation.set(0, 0, 0); const live = xr > .01 && q.play && game.age[q.i]; if (live) q.top += .22 * xr; O.scale.set(1, 1, 1); O.position.set(q.X, q.top - .3, q.Z); O.updateMatrix(); tileMesh.setMatrixAt(i, O.matrix); tileMesh.setColorAt(i, live ? col0.copy(q.c).lerp(claim[q.i] ? HOT : PALE, xr) : q.c); });
+  tileMesh.instanceMatrix.needsUpdate = tileMesh.instanceColor.needsUpdate = true;
+  dyn.begin();
+  for (const o of objs) {
+    if (o.wait > 0) o.wait -= dt; else if (o.dying) { o.g -= dt / .9; if (o.g <= 0) { objs.delete(o); continue; } } else if (o.g < 1) o.g = Math.min(1, o.g + dt / 1.1);
+    const g = o.dying ? o.g * o.g * (3 - 2 * o.g) : back(o.g); if (o.g > .01) for (const p of o.parts) dyn.put(p, o.t.X, o.t.top, o.t.Z, o.rot, Math.max(.001, g * (o.t.key < 4 ? small : 1 - xr * .5)), t);
+  }
+  dyn.end();
+  for (const g of clouds) { const u = g.userData, a = u.a + t * .007; g.position.set(Math.cos(a) * u.r, u.y + Math.sin(t * .2 + u.a) * .3, Math.sin(a) * u.r); g.rotation.y = -a + 1.57; }
+  birds.forEach((g, i) => { const a = -t * .13 - i * .07, r = 12 + (i % 2) * 1.3; g.position.set(Math.cos(a) * r, 6.5 + Math.sin(t * .4 + i) * .4, Math.sin(a) * r); g.rotation.y = -a + Math.PI; const w = Math.sin(t * 5 + i) * .45; g.userData.w[0].rotation.z = w; g.userData.w[1].rotation.z = -w; });
+  ctl.update(); composer ? composer.render() : renderer.render(scene, cam);
+});
+window.life = { get cars() { return cars; }, get live() { return game.age.filter(a => a).length; } }; // для отладки в консоли
+</script></body></html>
