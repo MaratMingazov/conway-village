@@ -6,34 +6,32 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { evolve } from '../src/life.js';
 import { build } from '../src/starts.js';
-import { findBlocks, findBlinkers, findLakes, findGliders, findEights } from '../src/figures.js';
+import { findBlocks, findBlinkers, findGliders, findEights } from '../src/figures.js';
 
 const WORKERS = 4, SECONDS = 38, LONGEST = 500; // LONGEST: generations to watch
 const count = f => ({ hamlets: findBlocks(f).length, mills: findBlinkers(f).length, herds: findGliders(f).length });
 
 // null if the start is not good enough
 function judge(seed, garden) {
-  let field = build(seed, garden).at(-1);
-  const first = count(field);
-  if (first.hamlets < 3 || first.mills < 2 || first.herds < 1 || !findLakes(field).length) return null; // something did not fit
+  let field = build(seed, garden)?.at(-1);
+  if (!field) return null; // something did not fit
   const history = [field], seen = [];
-  let run = 0, life = 0; // run: how long the first herd keeps running, life: when the field settles down
+  let life = 0; // when the field settles down
   for (let g = 1; g <= LONGEST; g++) {
     history.push(field = evolve(field));
-    if (run === g - 1 && g <= 60 && findGliders(field).length) run = g;
-    if (g === 30 && run < (garden ? 14 : 20)) return null;
     if (garden && !findEights(field).length) return null; // the garden must never be touched
     const key = field.age.map(a => +(a > 0)).join('');
-    if (g > 30 && [2, 8].some(period => seen[g - period] === key)) break;
+    if ([2, 8].some(period => seen[g - period] === key)) break;
     seen[g] = key;
     life = g;
   }
-  if (life < (garden ? 60 : 150)) return null;
+  if (life < (garden ? 40 : 150)) return null;
   const sample = history.filter((_, g) => g % 4 === 0).map(count);
   const mean = name => sample.reduce((sum, c) => sum + c[name], 0) / sample.length;
   const herds = mean('herds'), mills = mean('mills'), hamlets = mean('hamlets');
-  const score = Math.min(life, 400) / 400 + Math.min(herds, 1) * 1.5 + Math.min(mills, 3) / 3 + Math.min(hamlets, 3) / 3;
-  return { seed, score, life, run, herds, mills, hamlets };
+  const minute = count(history[25]), kept = minute.mills + minute.hamlets; // how much of the village is there after a minute
+  const score = Math.min(life, 400) / 400 + Math.min(herds, .3) * 2 + Math.min(mills, 4) / 4 + Math.min(hamlets, 4) / 4 + Math.min(kept, 7) / 7;
+  return { seed, score, life, kept, herds, mills, hamlets };
 }
 
 if (isMainThread) {
