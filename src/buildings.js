@@ -1,34 +1,12 @@
-// Models are lists of parts: P(shape, position, size, color, options). `r` is a seeded random generator.
-export const P = (geo, x, y, z, sx, sy, sz, c, o = {}) => ({ geo, x, y, z, sx, sy, sz, c, ...o });
-export const of = (r, a) => a[Math.floor(r() * a.length)];
-export const grass = (r, n, cols, h = .34, sp = .36) => Array.from({ length: n }, () => { const q = h * (.7 + r() * .6); return P('blade', (r() - .5) * 2 * sp, q / 2, (r() - .5) * 2 * sp, .07, q, .07, of(r, cols), { sway: .16 }); });
-export const pine = (r, S, cols) => { const c = of(r, cols); return [P('cyl', 0, .25 * S, 0, .1 * S, .5 * S, .1 * S, '#7c5a42'), ...[0, 1, 2].map(i => P('cone', 0, (.75 + i * .42) * S, 0, (.5 - i * .12) * S, .7 * S, (.5 - i * .12) * S, c, { sway: .03, r: i }))]; };
-export const leafy = (r, S, cols) => { const c = of(r, cols); return [P('cyl', 0, .3 * S, 0, .09 * S, .7 * S, .09 * S, '#8a6548'), P('ball', 0, 1.02 * S, 0, .48 * S, .54 * S, .48 * S, c, { sway: .03, r: r() * 6 }), P('ball', .2 * S, 1.32 * S, .1 * S, .3 * S, .3 * S, .3 * S, c, { sway: .03 })]; };
-export const bush = (r, cols, n = 3) => Array.from({ length: n }, (_, i) => { const q = .21 + r() * .1, a = i * 2.1 + r(); return P('ball', Math.cos(a) * .19, q * .75, Math.sin(a) * .19, q, q * .92, q, of(r, cols), { r: a, sway: .03 }); });
-// reeds and cattails for a lake shore
-export const reeds = r => [
-  ...grass(r, 10, G2, .42, .4),
-  ...Array.from({ length: 4 }, () => { const x = (r() - .5) * .7, z = (r() - .5) * .7, h = .5 + r() * .2; return [P('cyl', x, h / 2, z, .013, h, .013, '#7f9a4a', { sway: .06 }), P('cyl', x, h, z, .036, .15, .036, '#7a5236', { sway: .06 })]; }).flat(),
-  P('gem', (r() - .5) * .6, .04, (r() - .5) * .6, .1, .07, .08, '#b3a998'),
-];
-// flat water surface with glints; full width, so neighbouring tiles join into one lake
-export const water = r => [
-  P('box', 0, .01, 0, 1.01, .02, 1.01, '#62b4c4', { water: 1, noShadow: 1 }),
-  ...Array.from({ length: 3 }, () => P('box', (r() - .5) * .6, .024, (r() - .5) * .8, .1 + r() * .14, .008, .022, '#d9f3ef', { anim: 'glint', p: r() * 6.28, noShadow: 1 })),
-];
-export const rocks = (r, cols) => Array.from({ length: 3 }, () => { const q = .15 + r() * .28; return P('gem', (r() - .5) * .6, q * .5, (r() - .5) * .6, q, q * (.8 + r() * .5), q, of(r, cols), { r: r() * 6 }); });
-export const smoke = (x, y, z) => [0, .33, .66].map(p => P('ball', x, y, z, .11, .11, .11, '#f7f2e8', { anim: 'smoke', p, noShadow: 1 }));
-export const MILL_CAPS = ['#b8583f', '#4f7b8c', '#c4703f'];
-export const LOGS = ['#c99a68', '#bd8c5c', '#d2a676'], ACCENT = ['#5f8f8c', '#6f8fb0', '#8a9a5b', '#a8683f'];
+// Models of what people build and grow. The front of a building looks along +z.
+import { P, of, smoke } from './parts.js';
+
+export const ROOF = ['#c4593f', '#cf6e48', '#b34d44', '#4f7b8c', '#d08a45'];
+export const WALL = ['#f4e8d0', '#efdcbc', '#f8f0e0'];
+export const ACCENT = ['#5f8f8c', '#6f8fb0', '#8a9a5b', '#a8683f']; // doors and shutters
+export const LOGS = ['#c99a68', '#bd8c5c', '#d2a676'];
 export const TENTS = [['#f6ead0', '#d9705a'], ['#f3e3c3', '#6f9fa8'], ['#e9b06c', '#fbf3e0'], ['#d9705a', '#fbf3e0']]; // canvas and stripes
-export const G1 = ['#7fb04c', '#92bd55', '#6fa14a'], G2 = ['#86ab4f', '#76a04e', '#98b558'], G3 = ['#5f8f4e', '#6f9d50', '#4f8053', '#7ba656'], FALL = ['#e2a044', '#d98245', '#e8b957', '#cf6f4a'], PINE = ['#4c7a58', '#5a8658', '#416e55'], ROOF = ['#c4593f', '#cf6e48', '#b34d44', '#4f7b8c', '#d08a45'], WALL = ['#f4e8d0', '#efdcbc', '#f8f0e0'];
-
-export const two = f => [-1, 1].flatMap(f);
-export const wheel = (x, y, z, q, c = '#3f3a38') => [P('wheel', x, y, z, .2, q, q, c, { anim: 'wheel' }), P('wheel', x * 1.04, y, z, .2, q * .5, q * .5, '#f0c25a', { anim: 'wheel' })];
-export const TRACTOR = [P('rbox', 0, .66, .5, .56, .46, .98, '#cf4a38'), P('box', 0, .68, 1.0, .4, .3, .03, '#4a4442'), ...two(a => P('gem', a * .19, .74, 1.02, .07, .07, .05, '#ffe9a8', { glow: 1 })), P('rbox', 0, .66, -.32, .78, .5, .76, '#c24434'), P('box', 0, 1.14, -.32, .62, .52, .6, '#a9d3dc'), P('rbox', 0, 1.45, -.32, .82, .13, .82, '#cf4a38'), P('cyl', .17, 1.12, .62, .045, .55, .045, '#4a4442'), ...[0, .33, .66].map(p => P('ball', .17, 1.4, .62, .13, .13, .13, '#f7f2e8', { anim: 'smoke', p, noShadow: 1 })),
-      ...two(a => [...wheel(a * .5, .46, -.4, .46), ...wheel(a * .4, .28, .74, .28)]), P('box', 0, .42, -.98, 1.5, .09, .1, '#6f7f86'), ...[-.6, -.3, 0, .3, .6].map(x => P('tent', x, .2, -1.05, .1, .4, .1, '#8d9ba1'))];
-
-/* ───────── Buildings: the front looks along +z ───────── */
+export const MILL_CAPS = ['#b8583f', '#4f7b8c', '#c4703f'];
 const GLASS = '#f5dc93', FRAME = '#fffaf0', STONE = '#a59c90', DOOR = '#6d4c3a';
 
 // window in a wall that looks along (nx, nz)

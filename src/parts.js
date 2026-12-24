@@ -1,0 +1,7 @@
+// Models are lists of parts: P(shape, position, size, color, options). Shapes live in instances.js.
+export const P = (geo, x, y, z, sx, sy, sz, c, o = {}) => ({ geo, x, y, z, sx, sy, sz, c, ...o });
+
+// random element of a list; r is a seeded random generator
+export const of = (r, list) => list[Math.floor(r() * list.length)];
+
+export const smoke = (x, y, z, size = .11) => [0, .33, .66].map(p => P('ball', x, y, z, size, size, size, '#f7f2e8', { anim: 'smoke', p, noShadow: 1 }));

@@ -1,7 +1,9 @@
 // What a cell looks like. Reads the field, never changes it.
 import { N } from './life.js';
 import { findBlocks, findBlinkers, findLakes } from './figures.js';
-import { P, of, grass, bush, pine, leafy, tent, hut, house, reeds, water, mill, wheat, G1, G2, G3, FALL, PINE, ROOF, WALL, MILL_CAPS, LOGS, TENTS, ACCENT } from './models.js';
+import { P, of } from './parts.js';
+import { grass, bush, pine, leafy, reeds, water, G1, G2, G3, FALL, PINE } from './nature.js';
+import { tent, hut, house, mill, wheat, ROOF, WALL, ACCENT, LOGS, TENTS, MILL_CAPS } from './buildings.js';
 
 // 0 empty, 1 grass, 2 bush, 3 tree, 4 just died, 5 died a generation ago, 6 tent, 7 hut, 8 house with smoke,
 // 9 lake shore (living cells), 10 water (empty cells inside a lake),
@@ -76,5 +78,11 @@ export const ISLAND = {
     [MILL]: r => mill(of(r, MILL_CAPS)),
     [WHEAT]: r => wheat(r),
   },
-  deco: r => r() < .38 ? leafy(r, .8 + r() * .4, r() < .25 ? FALL : G3) : r() < .3 ? pine(r, .9, PINE) : r() < .3 ? [P('cyl', 0, .18, 0, .24, .34, .24, '#e2ba5c'), P('cone', 0, .42, 0, .28, .2, .28, '#d3a548')] : grass(r, 3, G1, .22),
+  // what stands on the rim
+  deco: r => {
+    if (r() < .38) return leafy(r, .8 + r() * .4, r() < .25 ? FALL : G3);
+    if (r() < .3) return pine(r, .9, PINE);
+    if (r() < .3) return [P('cyl', 0, .18, 0, .24, .34, .24, '#e2ba5c'), P('cone', 0, .42, 0, .28, .2, .28, '#d3a548')]; // haystack
+    return grass(r, 3, G1, .22);
+  },
 };
