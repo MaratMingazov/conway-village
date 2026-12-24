@@ -46,6 +46,7 @@ export function createDaylight(scene, clouds, birds) {
         c = mix(c, vec3(.96, .95, .88) - crater * .09, disc * night);
         gl_FragColor = vec4(c + (hash(gl_FragCoord.xy * .01) - .5) / 255., 1.);
       }` }));
+  sky.onBeforeRender = (renderer, scene, camera) => { U.aspect.value = camera.aspect; }; // the picture for sharing is square
   sky.frustumCulled = false; sky.renderOrder = -1; scene.add(ambient, light, sky);
   const arc = (u, out) => out.set(.08 + u * .84, .5 + Math.sin(u * Math.PI) * .4); // path across the screen
   return { update(hour, time) {
@@ -56,7 +57,7 @@ export function createDaylight(scene, clouds, birds) {
     light.intensity = now[7] * THREE.MathUtils.smoothstep(up, 0, .22); // fades out before the sun and the moon swap
     ambient.color.copy(ambientSky); ambient.groundColor.copy(ambientGround); ambient.intensity = now[5];
     clouds.color.copy(cloudColor); clouds.emissive.copy(cloudGlow); birds.opacity = 1 - now[10]; birds.visible = birds.opacity > .01;
-    const c = low.clone().lerp(mid, .3); U.glow.value.set(Math.min(1, c.r * 1.12), c.g, c.b); U.night.value = now[10]; U.time.value = time; U.aspect.value = innerWidth / innerHeight;
+    const c = low.clone().lerp(mid, .3); U.glow.value.set(Math.min(1, c.r * 1.12), c.g, c.b); U.night.value = now[10]; U.time.value = time;
     // outside its hours each disc waits below the screen
     if (isDay) arc(sunU, U.sun.value); else U.sun.value.set(0, -9); if (isDay) U.moon.value.set(0, -9); else arc(moonU, U.moon.value);
     return now[10];

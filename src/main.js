@@ -3,6 +3,7 @@ import { emptyField, evolve, toggleCell } from './life.js';
 import { createStart } from './starts.js';
 import { createScene } from './scene.js';
 import { createAbout } from './about.js';
+import { createShare } from './share.js';
 import { createMusic } from './music.js';
 import { createVisits } from './visits.js';
 import { DAY_LENGTH, START_HOUR } from './daylight.js';
@@ -41,6 +42,7 @@ $('#clear').onclick = () => {
 };
 
 createAbout();
+createShare(scene.picture);
 createMusic();
 const visits = createVisits();
 

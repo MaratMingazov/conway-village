@@ -1,4 +1,6 @@
 // The card that explains the game.
+import { createCard } from './card.js';
+
 const $ = q => document.querySelector(q);
 
 // draws <i data-shape="XX/XX"> as little tiles
@@ -9,10 +11,7 @@ function drawShape(box) {
 }
 
 export function createAbout() {
-  const card = $('#about'), button = $('#help');
-  const show = open => { card.hidden = !open; button.setAttribute('aria-expanded', open); };
+  const card = $('#about');
   card.querySelectorAll('[data-shape]').forEach(drawShape);
-  button.onclick = () => show(card.hidden);
-  $('#close').onclick = () => show(false);
-  addEventListener('keydown', e => { if (e.key === 'Escape') show(false); });
+  createCard(card, $('#help'));
 }

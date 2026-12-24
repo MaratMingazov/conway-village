@@ -11,6 +11,7 @@ import { createClouds, createBirds } from './scenery.js';
 import { createDaylight } from './daylight.js';
 import { createPointer } from './pointer.js';
 
+const PICTURE_FOV = 36; // a square picture that holds the whole island at the usual distance
 const RIM = 2.7; // width of the decorative rim around the playing field
 const HOVER = new THREE.Color('#fff6e2');
 const O = new THREE.Object3D(), tint = new THREE.Color();
@@ -36,7 +37,6 @@ function rimModel(x, y) {
 
 export function createScene({ calm }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   document.body.prepend(renderer.domElement);
@@ -56,6 +56,7 @@ export function createScene({ calm }) {
   const pointer = createPointer(renderer.domElement, camera, tiles, tileMesh);
 
   function size() {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.fov = camera.aspect < 1 ? 50 : 28;
@@ -137,6 +138,19 @@ export function createScene({ calm }) {
       controls.update();
       renderer.render(scene, camera);
       return night;
+    },
+    // a square canvas with what the camera sees now
+    picture(side) {
+      renderer.setPixelRatio(1);
+      renderer.setSize(side, side, false);
+      Object.assign(camera, { aspect: 1, fov: PICTURE_FOV });
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+      const canvas = Object.assign(document.createElement('canvas'), { width: side, height: side });
+      canvas.getContext('2d').drawImage(renderer.domElement, 0, 0);
+      size();
+      renderer.render(scene, camera);
+      return canvas;
     },
     onCellClick: f => pointer.onClick(t => f(t.x, t.y)),
     onFrame: f => renderer.setAnimationLoop(f),

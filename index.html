@@ -29,10 +29,11 @@
 <div id="ui">
   <div><button id="play">Pause</button><button id="clear">Clear</button></div>
   <div><button id="music" aria-label="Music" aria-pressed="false">♪</button><button id="help" aria-label="About the game" aria-controls="about" aria-expanded="false">?</button></div>
+  <div><button id="snap" aria-label="Share" aria-controls="share" aria-expanded="false"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 11.500V2M5.500 5 9 1.700 12.500 5M5 8H3.500v8h11V8H13"/></svg><span>Share</span></button></div>
 </div>
 
-<aside id="about" aria-label="About the game" hidden>
-  <button id="close" aria-label="Close">×</button>
+<aside id="about" class="card" aria-label="About the game" hidden>
+  <button class="close" aria-label="Close">×</button>
   <h1>A quiet island that lives by itself</h1>
   <p class="origin">Inspired by <a href="https://en.wikipedia.org/wiki/Conway%27s_Game_of_Life" target="_blank" rel="noopener">Conway’s Game of Life</a></p>
   <p>Every tile is alive or empty. Every few seconds the island changes by three simple rules. Neighbours are the 8 tiles around.</p>
@@ -49,6 +50,13 @@
     <li><i data-shape=".XX./X..X/.XX."></i>A ring of six: something appears inside</li>
   </ul>
   <p>Some shapes hide surprises. Can you find them?</p>
+</aside>
+
+<aside id="share" class="card" aria-label="Share your island" hidden>
+  <button class="close" aria-label="Close">×</button>
+  <h1>Share your island</h1>
+  <img id="picture" alt="Your island as it is now" width="1080" height="1080">
+  <div class="ways"><button id="send" hidden>Share</button><a id="save">Save picture</a><button id="copy">Copy link</button><a id="post" target="_blank" rel="noopener">Post on X</a></div>
 </aside>
 <script type="module" src="./src/main.js"></script>
 </body>
