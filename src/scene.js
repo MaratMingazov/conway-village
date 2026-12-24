@@ -142,6 +142,9 @@ export function createScene({ calm }) {
       birds.update(time);
       controls.update();
       renderer.shadowMap.needsUpdate = frame++ % SHADOW_EVERY === 0;
+      // Three.js sends instances to the GPU once per frame number, and drawing shadows already takes the next number.
+      // Without this the frame after the shadows would show old data, and new parts as black stones in the middle
+      renderer.info.render.frame++;
       renderer.render(scene, camera);
       return night;
     },
