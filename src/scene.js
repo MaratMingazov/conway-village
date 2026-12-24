@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { N, C, edge, inside } from './life.js';
-import { ISLAND, stages, seedStage, turn, isWater, traceLeft } from './look.js';
-import { findGliders } from './figures.js';
+import { ISLAND, lookAt, modelOf, isWater, traceLeft } from './look.js';
 import { of } from './parts.js';
 import { rng, seedOf } from './random.js';
 import { GEO, MAT, coloredInstances, createInstances } from './instances.js';
@@ -26,9 +25,9 @@ function colored(parts, r) {
   }
   return parts;
 }
-function cellModel(x, y, k) {
-  const r = seedOf(x, y, seedStage(k) + 1), rot = turn(k, r);
-  return { parts: colored(ISLAND.make[k](r), r), rot, size: ISLAND.size[k] ?? 1 };
+function cellModel(look, x, y) {
+  const { parts, rot, size, r } = modelOf(look, x, y);
+  return { parts: colored(parts, r), rot, size };
 }
 function rimModel(x, y) {
   const r = seedOf(x, y, 1), parts = colored(ISLAND.deco(r), r);
@@ -71,7 +70,7 @@ export function createScene({ calm }) {
     O.scale.set(1, 1, 1);
     tiles.forEach((t, i) => {
       t.color.lerp(t.toColor, f);
-      t.top += (t.level + (t.play ? ISLAND.lift[t.stage] : 0) - t.top) * f;
+      t.top += (t.level + (t.play ? t.look.lift : 0) - t.top) * f;
       t.hover += ((t === hovered ? 1 : 0) - t.hover) * quick;
       O.position.set(t.X, t.top - .3, t.Z);
       O.updateMatrix();
@@ -97,31 +96,30 @@ export function createScene({ calm }) {
   }
 
   // a lake is level: its tiles take the lowest ground among the water around them
-  function levelOf(t, now) {
-    if (!isWater(now[t.i])) return t.h;
-    return Math.min(...tiles.filter(o => o.play && isWater(now[o.i]) && Math.abs(o.x - t.x) < 2 && Math.abs(o.y - t.y) < 2).map(o => o.h));
+  function levelOf(t, looks) {
+    if (!isWater(looks[t.i])) return t.h;
+    return Math.min(...tiles.filter(o => o.play && isWater(looks[o.i]) && Math.abs(o.x - t.x) < 2 && Math.abs(o.y - t.y) < 2).map(o => o.h));
   }
 
   return {
     // compare field and picture: old things wither, new ones sprout, each with its own delay.
     // instant: skip the animation, eager: animate without the delay
     sync(field, { instant = false, eager = false } = {}) {
-      const now = stages(field), heading = new Map();
-      for (const { cells, dx, dy } of findGliders(field)) for (const i of cells) heading.set(i, Math.atan2(dx, dy));
+      const { looks, heading } = lookAt(field);
       for (const t of tiles) if (t.play) {
-        const k = now[t.i], palette = ISLAND.tile[k];
-        t.toColor.set(palette[Math.floor(t.v * palette.length)]);
+        const look = looks[t.i];
+        t.toColor.set(look.tile[Math.floor(t.v * look.tile.length)]);
         if (field.age[t.i]) t.trace.copy(t.toColor);
-        else if (!isWater(k)) t.toColor.lerp(t.trace, traceLeft(field.died[t.i]));
-        t.level = levelOf(t, now);
-        if (instant) { t.color.copy(t.toColor); t.top = t.level + ISLAND.lift[k]; }
-        if (k === t.stage) continue;
+        else if (!isWater(look)) t.toColor.lerp(t.trace, traceLeft(field.died[t.i]));
+        t.level = levelOf(t, looks);
+        if (instant) { t.color.copy(t.toColor); t.top = t.level + look.lift; }
+        if (look === t.look) continue;
         if (t.thing && instant) standing.delete(t.thing);
         else if (t.thing) { t.thing.dying = true; t.thing.wait = eager ? 0 : t.v * .7; }
         t.thing = null;
-        t.stage = k;
-        if (ISLAND.make[k]) {
-          t.thing = { tile: t, grown: instant ? 1 : 0, wait: instant || eager ? 0 : .35 + t.v * .8, ...cellModel(t.x, t.y, k) };
+        t.look = look;
+        if (look.make) {
+          t.thing = { tile: t, grown: instant ? 1 : 0, wait: instant || eager ? 0 : .35 + t.v * .8, ...cellModel(look, t.x, t.y) };
           if (heading.has(t.i)) t.thing.rot = heading.get(t.i);
           standing.add(t.thing);
         }
@@ -154,7 +152,7 @@ function createGround(scene) {
     if (e >= RIM) continue;
     const play = inside(x, y), X = x - C, Z = y - C, h = groundHeight(x, y), depth = Math.max(0, 1 - Math.hypot(X, Z) / 18);
     // v: the tile's own random number, picks its shade and delays
-    const t = { x, y, X, Z, h, play, i: play ? y * N + x : -1, v: r(), top: h, level: h, hover: 0, stage: -1, thing: null, trace: new THREE.Color(), color: new THREE.Color(), toColor: new THREE.Color() };
+    const t = { x, y, X, Z, h, play, i: play ? y * N + x : -1, v: r(), top: h, level: h, hover: 0, look: null, thing: null, trace: new THREE.Color(), color: new THREE.Color(), toColor: new THREE.Color() };
     tiles.push(t);
     if (!play) {
       t.color.set(of(r, ISLAND.rim));

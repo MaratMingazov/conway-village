@@ -12,7 +12,6 @@ export const GEO = {
   ball: new THREE.IcosahedronGeometry(1, 1),
   gem: new THREE.IcosahedronGeometry(1, 0),
   cyl: new THREE.CylinderGeometry(.85, 1, 1, 10),
-  wheel: new THREE.CylinderGeometry(1, 1, 1, 9).rotateZ(Math.PI / 2),
   gable: new THREE.ExtrudeGeometry(triangle, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5),
 };
 export const MAT = {

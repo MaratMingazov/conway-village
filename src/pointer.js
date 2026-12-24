@@ -1,6 +1,5 @@
 // Mouse and touch: which tile is under the pointer, and clicks that are not drags.
 import * as THREE from 'three';
-import { ISLAND } from './look.js';
 
 const DRAG = 5; // pixels; a longer move turns the island instead of clicking
 
@@ -16,7 +15,7 @@ export function createPointer(canvas, camera, tiles, tileMesh) {
     let found = ground ? tiles[ground.instanceId] : null, near = ground ? ground.distance : Infinity;
     for (const t of tiles) if (t.thing) {
       box.min.set(t.X - .35, t.top, t.Z - .35);
-      box.max.set(t.X + .35, t.top + ISLAND.tall[t.stage], t.Z + .35);
+      box.max.set(t.X + .35, t.top + t.look.tall, t.Z + .35);
       if (!ray.ray.intersectBox(box, hit)) continue;
       const d = hit.distanceTo(ray.ray.origin);
       if (d < near) { near = d; found = t; }
