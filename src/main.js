@@ -1,5 +1,6 @@
 // Ties everything together: the field, the clock, the buttons and the picture.
 import { emptyField, evolve, toggleCell } from './life.js';
+import { createStart } from './starts.js';
 import { createScene } from './scene.js';
 import { DAY_LENGTH, START_HOUR } from './daylight.js';
 
@@ -7,11 +8,12 @@ const STEP = 2.4; // seconds per generation
 const $ = q => document.querySelector(q);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let field = emptyField(), generation = 0, startHour = START_HOUR;
+const start = createStart();
+let field = start.at(-1), generation = 0, startHour = START_HOUR;
 let playing = true, sinceStep = 0, last = 0;
 
 const scene = createScene({ calm });
-scene.sync(field, { instant: true });
+for (const f of start) scene.sync(f, { instant: true });
 
 /* ───────── Controls ───────── */
 function toggle() {

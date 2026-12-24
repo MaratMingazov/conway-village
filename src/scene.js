@@ -116,7 +116,8 @@ export function createScene({ calm }) {
         t.level = levelOf(t, now);
         if (instant) { t.color.copy(t.toColor); t.top = t.level + ISLAND.lift[k]; }
         if (k === t.stage) continue;
-        if (t.thing) { t.thing.dying = true; t.thing.wait = eager ? 0 : t.v * .7; }
+        if (t.thing && instant) standing.delete(t.thing);
+        else if (t.thing) { t.thing.dying = true; t.thing.wait = eager ? 0 : t.v * .7; }
         t.thing = null;
         t.stage = k;
         if (ISLAND.make[k]) {
