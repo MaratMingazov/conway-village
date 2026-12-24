@@ -18,7 +18,7 @@ export const water = r => [
 ];
 export const rocks = (r, cols) => Array.from({ length: 3 }, () => { const q = .15 + r() * .28; return P('gem', (r() - .5) * .6, q * .5, (r() - .5) * .6, q, q * (.8 + r() * .5), q, of(r, cols), { r: r() * 6 }); });
 export const smoke = (x, y, z) => [0, .33, .66].map(p => P('ball', x, y, z, .11, .11, .11, '#f7f2e8', { anim: 'smoke', p, noShadow: 1 }));
-export const mill = r => [P('cyl', 0, .55, 0, .27, 1.1, .27, '#f1e6d0'), P('cone', 0, 1.28, 0, .36, .42, .36, '#b8583f'), ...[0, 1].map(i => P('box', 0, 1.05, .36, .12, 1.35, .03, '#fff8e8', { anim: 'spin', p: i * 1.5708 }))];
+export const MILL_CAPS = ['#b8583f', '#4f7b8c', '#c4703f'];
 export const LOGS = ['#c99a68', '#bd8c5c', '#d2a676'], ACCENT = ['#5f8f8c', '#6f8fb0', '#8a9a5b', '#a8683f'];
 export const TENTS = [['#f6ead0', '#d9705a'], ['#f3e3c3', '#6f9fa8'], ['#e9b06c', '#fbf3e0'], ['#d9705a', '#fbf3e0']]; // canvas and stripes
 export const G1 = ['#7fb04c', '#92bd55', '#6fa14a'], G2 = ['#86ab4f', '#76a04e', '#98b558'], G3 = ['#5f8f4e', '#6f9d50', '#4f8053', '#7ba656'], FALL = ['#e2a044', '#d98245', '#e8b957', '#cf6f4a'], PINE = ['#4c7a58', '#5a8658', '#416e55'], ROOF = ['#c4593f', '#cf6e48', '#b34d44', '#4f7b8c', '#d08a45'], WALL = ['#f4e8d0', '#efdcbc', '#f8f0e0'];
@@ -83,3 +83,31 @@ export function house(h, wall, roof, accent) {
     P('ball', -.38, .09, .3, .1, .1, .1, '#76a04e'), P('ball', .38, .08, .27, .085, .085, .085, '#86ab4f'),
   ];
 }
+
+// windmill: stone base, plastered tower, turning sails
+export function mill(cap) {
+  const hub = { y: 1.0, z: .36 };
+  const spin = (arm, side, w, h, d, z, color, turn) => P('box', 0, hub.y, hub.z + z, w, h, d, color, { anim: 'spin', p: turn, arm, side });
+  const sails = [0, 1, 2, 3].flatMap(i => {
+    const a = i * Math.PI / 2;
+    return [
+      spin(.3, 0, .035, .62, .03, 0, '#7c5a42', a), spin(.37, .075, .13, .42, .012, 0, '#fff6e2', a),
+      ...[.22, .37, .52].map(arm => spin(arm, .075, .14, .014, .02, .002, '#a8806a', a)),
+    ];
+  });
+  return [
+    P('cyl', 0, .09, 0, .33, .18, .33, STONE), P('cyl', 0, .56, 0, .285, .8, .285, '#f4ead6'), P('cyl', 0, .955, 0, .29, .05, .29, '#8a6548'), P('cone', 0, 1.17, 0, .33, .4, .33, cap),
+    P('box', 0, .22, .27, .15, .28, .06, DOOR), ...windowAt(0, .6, .275, 0, 1, .09), ...windowAt(.275, .55, 0, 1, 0, .09), ...windowAt(-.275, .55, 0, -1, 0, .09), ...windowAt(0, .55, -.275, 0, -1, .09),
+    P('box', 0, hub.y, .29, .05, .05, .16, '#7c5a42'), ...sails, P('gem', 0, hub.y, hub.z + .02, .05, .05, .05, '#7c5a42'),
+  ];
+}
+
+// ripe wheat in rows, swaying in the wind
+export const wheat = r => {
+  const parts = [];
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
+    const x = (i - 2) * .18 + (r() - .5) * .05, z = (j - 2) * .18 + (r() - .5) * .09, h = .34 + r() * .12, color = of(r, ['#e2b64f', '#d9a941', '#ecc766']);
+    parts.push(P('blade', x, h / 2, z, .028, h, .028, '#cfae58', { sway: .1, rooted: 1 }), P('gem', x, h, z, .036, .1, .036, color, { sway: .1, rooted: 1 }));
+  }
+  return parts;
+};

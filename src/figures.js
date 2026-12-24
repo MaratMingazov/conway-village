@@ -3,6 +3,7 @@ import { N } from './life.js';
 
 // X living cell, o empty cell inside the figure, . any other empty cell
 const BLOCK = [['XX', 'XX']];
+const BLINKER = [['XXX'], ['X', 'X', 'X']];
 const LAKES = [
   ['.XX.', 'XooX', 'XooX', '.XX.'], // pond
   ['.XX.', 'XooX', '.XX.'], // beehive
@@ -35,4 +36,6 @@ function find({ age }, shapes) {
 }
 
 export const findBlocks = field => find(field, BLOCK);
+// cells of a blinker come in order: end, center, end
+export const findBlinkers = field => find(field, BLINKER);
 export const findLakes = field => find(field, LAKES);
