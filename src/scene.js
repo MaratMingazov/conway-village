@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { N, C, edge, inside } from './life.js';
-import { ISLAND, stages, seedStage, turn } from './look.js';
+import { ISLAND, stages, seedStage, turn, isWater } from './look.js';
 import { of } from './models.js';
 import { rng, seedOf } from './random.js';
 import { GEO, MAT, coloredInstances, createInstances } from './instances.js';
@@ -21,7 +21,7 @@ const smooth = q => q * q * (3 - 2 * q);
 function colored(parts, r) {
   for (const p of parts) {
     p.col = new THREE.Color(p.c);
-    if (!p.glow) p.col.offsetHSL((r() - .5) * .02, 0, (r() - .5) * .04);
+    if (!p.glow && !p.water) p.col.offsetHSL((r() - .5) * .02, 0, (r() - .5) * .04);
   }
   return parts;
 }
@@ -70,7 +70,7 @@ export function createScene({ calm }) {
     O.scale.set(1, 1, 1);
     tiles.forEach((t, i) => {
       t.color.lerp(t.toColor, f);
-      t.top += (t.h + (t.play ? ISLAND.lift[t.stage] : 0) - t.top) * f;
+      t.top += (t.level + (t.play ? ISLAND.lift[t.stage] : 0) - t.top) * f;
       t.hover += ((t === hovered ? 1 : 0) - t.hover) * quick;
       O.position.set(t.X, t.top - .3, t.Z);
       O.updateMatrix();
@@ -87,9 +87,18 @@ export function createScene({ calm }) {
       else if (o.grown < 1) o.grown = Math.min(1, o.grown + dt / 1.1);
       if (o.grown <= .01) continue;
       const grow = Math.max(.001, o.dying ? smooth(o.grown) : spring(o.grown));
-      for (const p of o.parts) things.put(p, o.tile.X, o.tile.top, o.tile.Z, o.rot, grow, time, runTime);
+      for (const p of o.parts) {
+        const color = p.water ? tint.copy(p.col).lerp(HOVER, o.tile.hover * .6) : p.col; // water covers the tile, so it shows the highlight itself
+        things.put(p, o.tile.X, o.tile.top, o.tile.Z, o.rot, grow, time, runTime, color);
+      }
     }
     things.end();
+  }
+
+  // a lake is level: its tiles take the lowest ground among the water around them
+  function levelOf(t, now) {
+    if (!isWater(now[t.i])) return t.h;
+    return Math.min(...tiles.filter(o => o.play && isWater(now[o.i]) && Math.abs(o.x - t.x) < 2 && Math.abs(o.y - t.y) < 2).map(o => o.h));
   }
 
   return {
@@ -100,7 +109,8 @@ export function createScene({ calm }) {
       for (const t of tiles) if (t.play) {
         const k = now[t.i], palette = ISLAND.tile[k];
         t.toColor.set(palette[Math.floor(t.v * palette.length)]);
-        if (instant) { t.color.copy(t.toColor); t.top = t.h + ISLAND.lift[k]; }
+        t.level = levelOf(t, now);
+        if (instant) { t.color.copy(t.toColor); t.top = t.level + ISLAND.lift[k]; }
         if (k === t.stage) continue;
         if (t.thing) { t.thing.dying = true; t.thing.wait = eager ? 0 : t.v * .7; }
         t.thing = null;
@@ -138,7 +148,7 @@ function createGround(scene) {
     if (e >= RIM) continue;
     const play = inside(x, y), X = x - C, Z = y - C, h = groundHeight(x, y), depth = Math.max(0, 1 - Math.hypot(X, Z) / 18);
     // v: the tile's own random number, picks its shade and delays
-    const t = { x, y, X, Z, h, play, i: play ? y * N + x : -1, v: r(), top: h, hover: 0, stage: -1, thing: null, color: new THREE.Color(), toColor: new THREE.Color() };
+    const t = { x, y, X, Z, h, play, i: play ? y * N + x : -1, v: r(), top: h, level: h, hover: 0, stage: -1, thing: null, color: new THREE.Color(), toColor: new THREE.Color() };
     tiles.push(t);
     if (!play) {
       t.color.set(of(r, ISLAND.rim));

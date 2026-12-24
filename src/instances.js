@@ -50,7 +50,7 @@ export function createInstances(scene, capacity) {
     begin() { for (const m of meshes.values()) m.count = 0; },
     // part p of a model standing at X, Y, Z; rot: turn of the model, grow: its scale,
     // time: always runs, runTime: stops on pause
-    put(p, X, Y, Z, rot, grow, time, runTime) {
+    put(p, X, Y, Z, rot, grow, time, runTime, color = p.col) {
       const mesh = meshFor(p);
       if (mesh.count >= capacity) return;
       const c = Math.cos(rot), s = Math.sin(rot);
@@ -58,13 +58,14 @@ export function createInstances(scene, capacity) {
       if (p.sway) { rz = -Math.sin(time * 1.1 + X * .35 + Z * .25) * p.sway; x -= rz * p.y * .6; }
       if (p.anim === 'smoke') { const q = (time * .22 + p.p) % 1; y += q * .9; x += q * .3; k *= Math.sin(q * Math.PI) * (.6 + q); }
       else if (p.anim === 'spin') rz = time * .7 + p.p;
+      else if (p.anim === 'glint') k *= Math.max(.001, Math.sin(time * .8 + p.p));
       else if (p.anim === 'wheel') rx = runTime * 2;
       O.position.set(X + x * grow, Y + y * grow, Z + z * grow);
       O.rotation.set(rx, rot + (p.r || 0), rz);
       O.scale.set(p.sx * k, p.sy * k, p.sz * k);
       O.updateMatrix();
       mesh.setMatrixAt(mesh.count, O.matrix);
-      mesh.setColorAt(mesh.count++, p.col);
+      mesh.setColorAt(mesh.count++, color);
     },
     end() { for (const m of meshes.values()) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; },
   };

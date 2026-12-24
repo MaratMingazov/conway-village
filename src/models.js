@@ -5,6 +5,17 @@ export const grass = (r, n, cols, h = .34, sp = .36) => Array.from({ length: n }
 export const pine = (r, S, cols) => { const c = of(r, cols); return [P('cyl', 0, .25 * S, 0, .1 * S, .5 * S, .1 * S, '#7c5a42'), ...[0, 1, 2].map(i => P('cone', 0, (.75 + i * .42) * S, 0, (.5 - i * .12) * S, .7 * S, (.5 - i * .12) * S, c, { sway: .03, r: i }))]; };
 export const leafy = (r, S, cols) => { const c = of(r, cols); return [P('cyl', 0, .3 * S, 0, .09 * S, .7 * S, .09 * S, '#8a6548'), P('ball', 0, 1.02 * S, 0, .48 * S, .54 * S, .48 * S, c, { sway: .03, r: r() * 6 }), P('ball', .2 * S, 1.32 * S, .1 * S, .3 * S, .3 * S, .3 * S, c, { sway: .03 })]; };
 export const bush = (r, cols, n = 3) => Array.from({ length: n }, (_, i) => { const q = .21 + r() * .1, a = i * 2.1 + r(); return P('ball', Math.cos(a) * .19, q * .75, Math.sin(a) * .19, q, q * .92, q, of(r, cols), { r: a, sway: .03 }); });
+// reeds and cattails for a lake shore
+export const reeds = r => [
+  ...grass(r, 10, G2, .42, .4),
+  ...Array.from({ length: 4 }, () => { const x = (r() - .5) * .7, z = (r() - .5) * .7, h = .5 + r() * .2; return [P('cyl', x, h / 2, z, .013, h, .013, '#7f9a4a', { sway: .06 }), P('cyl', x, h, z, .036, .15, .036, '#7a5236', { sway: .06 })]; }).flat(),
+  P('gem', (r() - .5) * .6, .04, (r() - .5) * .6, .1, .07, .08, '#b3a998'),
+];
+// flat water surface with glints; full width, so neighbouring tiles join into one lake
+export const water = r => [
+  P('box', 0, .01, 0, 1.01, .02, 1.01, '#62b4c4', { water: 1, noShadow: 1 }),
+  ...Array.from({ length: 3 }, () => P('box', (r() - .5) * .6, .024, (r() - .5) * .8, .1 + r() * .14, .008, .022, '#d9f3ef', { anim: 'glint', p: r() * 6.28, noShadow: 1 })),
+];
 export const rocks = (r, cols) => Array.from({ length: 3 }, () => { const q = .15 + r() * .28; return P('gem', (r() - .5) * .6, q * .5, (r() - .5) * .6, q, q * (.8 + r() * .5), q, of(r, cols), { r: r() * 6 }); });
 export const smoke = (x, y, z) => [0, .33, .66].map(p => P('ball', x, y, z, .11, .11, .11, '#f7f2e8', { anim: 'smoke', p, noShadow: 1 }));
 export const mill = r => [P('cyl', 0, .55, 0, .27, 1.1, .27, '#f1e6d0'), P('cone', 0, 1.28, 0, .36, .42, .36, '#b8583f'), ...[0, 1].map(i => P('box', 0, 1.05, .36, .12, 1.35, .03, '#fff8e8', { anim: 'spin', p: i * 1.5708 }))];
