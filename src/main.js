@@ -2,6 +2,7 @@
 import { emptyField, evolve, toggleCell } from './life.js';
 import { createStart } from './starts.js';
 import { createScene } from './scene.js';
+import { createAbout } from './about.js';
 import { DAY_LENGTH, START_HOUR } from './daylight.js';
 
 const STEP = 2.4; // seconds per generation
@@ -29,11 +30,15 @@ addEventListener('keydown', e => {
   toggle();
 });
 
-$('#clear').onclick = e => {
-  if (e.detail) e.target.blur(); // after a mouse click Space should pause again, not clear once more
+// after a mouse click a button lets go of the focus, so that Space pauses again and does not press it once more
+addEventListener('click', e => { if (e.detail) e.target.closest?.('button')?.blur(); });
+
+$('#clear').onclick = () => {
   field = emptyField();
   scene.sync(field);
 };
+
+createAbout();
 
 scene.onCellClick((x, y) => {
   field = toggleCell(field, x, y);

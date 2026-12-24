@@ -15,7 +15,27 @@
 </head>
 <body>
 <time id="clock"></time>
-<div id="ui"><button id="play">Pause</button><button id="clear">Clear</button></div>
+<div id="ui"><button id="play">Pause</button><button id="clear">Clear</button><button id="help" aria-label="About the game" aria-controls="about" aria-expanded="false">?</button></div>
+
+<aside id="about" aria-label="About the game" hidden>
+  <button id="close" aria-label="Close">×</button>
+  <h1>A quiet island that lives by itself</h1>
+  <p class="origin">Inspired by <a href="https://en.wikipedia.org/wiki/Conway%27s_Game_of_Life" target="_blank" rel="noopener">Conway’s Game of Life</a></p>
+  <p>Every tile is alive or empty. Every few seconds the island changes by three simple rules. Neighbours are the 8 tiles around.</p>
+  <ul>
+    <li><span>🌱</span>An empty tile with exactly 3 living neighbours comes alive</li>
+    <li><span>🌳</span>A living tile with 2 or 3 living neighbours lives on</li>
+    <li><span>🍂</span>Any other living tile fades away</li>
+  </ul>
+  <h2>Try it</h2>
+  <p>Press Pause, plant a shape on free land, press Resume.</p>
+  <ul>
+    <li><i data-shape="XX/XX"></i>Four together: wait and see who moves in</li>
+    <li><i data-shape="XXX"></i>Three in a row: something starts to turn</li>
+    <li><i data-shape=".XX./X..X/.XX."></i>A ring of six: something appears inside</li>
+  </ul>
+  <p>Some shapes hide surprises. Can you find them?</p>
+</aside>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
