@@ -39,6 +39,12 @@ function showClock(hour, dark) {
   document.body.classList.toggle('dark', dark);
 }
 
+function step() {
+  generation++;
+  field = evolve(field);
+  scene.sync(field);
+}
+
 /* ───────── Main loop ───────── */
 scene.onFrame(ms => {
   const now = ms / 1000, dt = Math.max(0, Math.min(.05, now - last));
@@ -48,9 +54,7 @@ scene.onFrame(ms => {
     sinceStep += dt;
     if (sinceStep > STEP) {
       sinceStep -= STEP;
-      generation++;
-      field = evolve(field);
-      scene.sync(field);
+      step();
     }
   }
   const hour = (startHour + (generation + sinceStep / STEP) / DAY_LENGTH * 24) % 24;
@@ -58,8 +62,10 @@ scene.onFrame(ms => {
   showClock(hour, night > .2);
 });
 
-// for console debugging: life.hour = 20, life.live
+// for console debugging: life.hour = 20, life.live, life.put([15, 15], [16, 15]), life.skip(12)
 window.life = {
   set hour(h) { startHour = h; generation = sinceStep = 0; },
+  put(...cells) { for (const [x, y] of cells) field = toggleCell(field, x, y); scene.sync(field, { eager: true }); },
+  skip(generations) { while (generations-- > 0) step(); },
   get live() { return field.age.filter(a => a).length; },
 };

@@ -54,7 +54,7 @@ export function createInstances(scene, capacity) {
       const mesh = meshFor(p);
       if (mesh.count >= capacity) return;
       const c = Math.cos(rot), s = Math.sin(rot);
-      let x = p.x * c + p.z * s, y = p.y, z = -p.x * s + p.z * c, k = grow, rx = 0, rz = 0;
+      let x = p.x * c + p.z * s, y = p.y, z = -p.x * s + p.z * c, k = grow, rx = 0, rz = p.tilt || 0;
       if (p.sway) { rz = -Math.sin(time * 1.1 + X * .35 + Z * .25) * p.sway; x -= rz * p.y * .6; }
       if (p.anim === 'smoke') { const q = (time * .22 + p.p) % 1; y += q * .9; x += q * .3; k *= Math.sin(q * Math.PI) * (.6 + q); }
       else if (p.anim === 'spin') rz = time * .7 + p.p;

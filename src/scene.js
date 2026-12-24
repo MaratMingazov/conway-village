@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { N, C, edge, inside } from './life.js';
-import { ISLAND, stage } from './look.js';
+import { ISLAND, stages, seedStage, turn } from './look.js';
 import { of } from './models.js';
 import { rng, seedOf } from './random.js';
 import { GEO, MAT, coloredInstances, createInstances } from './instances.js';
@@ -26,8 +26,8 @@ function colored(parts, r) {
   return parts;
 }
 function cellModel(x, y, k) {
-  const r = seedOf(x, y, k + 1), parts = colored(ISLAND.make[k](r), r);
-  return { parts, rot: r() * 6.28 };
+  const r = seedOf(x, y, seedStage(k) + 1), rot = turn(k, r);
+  return { parts: colored(ISLAND.make[k](r), r), rot };
 }
 function rimModel(x, y) {
   const r = seedOf(x, y, 1), parts = colored(ISLAND.deco(r), r);
@@ -96,8 +96,9 @@ export function createScene({ calm }) {
     // compare field and picture: old things wither, new ones sprout, each with its own delay.
     // instant: skip the animation, eager: animate without the delay
     sync(field, { instant = false, eager = false } = {}) {
+      const now = stages(field);
       for (const t of tiles) if (t.play) {
-        const k = stage(field, t.i), palette = ISLAND.tile[k];
+        const k = now[t.i], palette = ISLAND.tile[k];
         t.toColor.set(palette[Math.floor(t.v * palette.length)]);
         if (instant) { t.color.copy(t.toColor); t.top = t.h + ISLAND.lift[k]; }
         if (k === t.stage) continue;
