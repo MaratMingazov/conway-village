@@ -56,6 +56,7 @@ python3 -m http.server 8000   # then open http://localhost:8000
 ## Credits
 
 - Music: *Peaceful Days* by Juhani Junkala, from [JRPG Pack 4 Calm](https://opengameart.org/content/jrpg-pack-4-calm) (CC0)
+- Font: [Futura Handwritten](https://www.dafont.com/futurahandwritten.font) by Billy Snyder (free)
 - 3D: [Three.js](https://threejs.org/) (MIT)
 
 The code is under the [MIT License](LICENSE).

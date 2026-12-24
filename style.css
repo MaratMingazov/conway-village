@@ -1,4 +1,6 @@
+@font-face { font-family: "Futura Handwritten"; src: url("./fonts/futura-handwritten.woff2") format("woff2"); font-display: swap; }
 body {
+  --hand: "Futura Handwritten", ui-rounded, "SF Pro Rounded", system-ui, sans-serif; /* buttons and titles */
   --ink: #4b4a42;
   --button: rgba(255, 255, 255, .45);
   --card: rgba(255, 252, 244, .8);
@@ -19,12 +21,12 @@ canvas { display: block; touch-action: none; }
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
 }
 button {
-  font: inherit; color: var(--ink); background: none; border: 0;
+  font: 400 17px var(--hand); color: var(--ink); background: none; border: 0;
   padding: 9px 16px; border-radius: 99px; cursor: pointer; transition: background .3s;
 }
 button:hover, button:focus-visible { background: var(--button); outline: none; }
 #play { min-width: 88px; }
-#music { position: relative; font-size: 18px; line-height: 1; padding: 8px 15px; }
+#music { position: relative; font: 500 18px system-ui, sans-serif; line-height: 1; padding: 8px 15px; }
 #music[aria-pressed="false"]::after { /* crossed out while it is off */
   content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 1.5px; border-radius: 1px;
   background: currentColor; transform: translate(-50%, -50%) rotate(45deg);
@@ -35,8 +37,8 @@ button:hover, button:focus-visible { background: var(--button); outline: none; }
   overflow-y: auto; padding: 22px 24px; border-radius: 24px; background: var(--card); color: var(--ink); line-height: 1.45;
   -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
 }
-#about h1 { margin: 0 28px 10px 0; font-size: 19px; line-height: 1.25; }
-#about h2 { margin: 18px 0 4px; font-size: 15px; }
+#about h1 { margin: 0 28px 10px 0; font: 400 25px/1.2 var(--hand); }
+#about h2 { margin: 18px 0 4px; font: 400 20px/1.2 var(--hand); }
 #about p { margin: 0 0 10px; }
 #about p:last-child { margin: 0; }
 #about ul { margin: 0 0 12px; padding: 0; list-style: none; }
