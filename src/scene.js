@@ -80,7 +80,7 @@ export function createScene({ calm }) {
     });
     tileMesh.instanceMatrix.needsUpdate = tileMesh.instanceColor.needsUpdate = true;
   }
-  function drawThings(dt, time) {
+  function drawThings(dt, time, night) {
     things.begin();
     for (const o of standing) {
       if (o.wait > 0) o.wait -= dt;
@@ -90,7 +90,7 @@ export function createScene({ calm }) {
       const grow = Math.max(.001, o.dying ? smooth(o.grown) : spring(o.grown)) * o.size;
       for (const p of o.parts) {
         const color = p.water ? tint.copy(p.col).lerp(HOVER, o.tile.hover * .6) : p.col; // water covers the tile, so it shows the highlight itself
-        things.put(p, o.tile.X, o.tile.top, o.tile.Z, o.rot, grow, time, color);
+        things.put(p, o.tile.X, o.tile.top, o.tile.Z, o.rot, grow, time, night, color);
       }
     }
     things.end();
@@ -133,7 +133,7 @@ export function createScene({ calm }) {
       const hovered = pointer.hovered();
       controls.autoRotate = !calm && !hovered; // hold still while the player aims
       drawTiles(dt, hovered);
-      drawThings(dt, time);
+      drawThings(dt, time, night);
       clouds.update(time);
       birds.update(time);
       controls.update();
@@ -160,7 +160,7 @@ function createGround(scene) {
       t.color.set(of(r, ISLAND.rim));
       t.toColor.copy(t.color);
       const m = rimModel(x, y);
-      for (const p of m.parts) decor.put(p, X, h, Z, m.rot, 1, 0);
+      for (const p of m.parts) decor.put(p, X, h, Z, m.rot, 1, 0, 0);
     }
     const soil = 1.1 + depth * 2 + r() * .7, rock = 1 + depth * 8 + r() * 1.7;
     under.push([X, h - .55 - soil / 2, Z, .985, soil, of(r, ISLAND.soil)]);

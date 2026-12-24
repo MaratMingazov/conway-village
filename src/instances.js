@@ -49,8 +49,9 @@ export function createInstances(scene, capacity) {
   return {
     begin() { for (const m of meshes.values()) m.count = 0; },
     // part p of a model standing at X, Y, Z; rot: turn of the model, grow: its scale,
-    // time: for swaying, running, smoke and the like
-    put(p, X, Y, Z, rot, grow, time, color = p.col) {
+    // time: for swaying, running, smoke and the like, night: how dark it is, 0..1
+    put(p, X, Y, Z, rot, grow, time, night, color = p.col) {
+      if ((p.day && night > .99) || (p.night && night < .01)) return;
       const mesh = meshFor(p);
       if (mesh.count >= capacity) return;
       const c = Math.cos(rot), s = Math.sin(rot);
@@ -67,6 +68,13 @@ export function createInstances(scene, capacity) {
       }
       else if (p.anim === 'dust') { const q = (time * .9 + p.p) % 1; along -= q * .6; y += q * .16; k *= Math.sin(q * Math.PI); }
       let x = p.x * c + along * s, z = -p.x * s + along * c;
+      if (p.day) k *= 1 - night;
+      if (p.night) k *= night;
+      if (p.anim === 'firefly') { // wanders around its tile and slowly blinks
+        const t = time * .5 + p.p;
+        x += Math.sin(t) * .5 + Math.sin(t * 2.3) * .15; z += Math.cos(t * .8) * .5; y += Math.sin(t * 1.7) * .2;
+        k *= Math.max(.001, .5 + .7 * Math.sin(time * 1.6 + p.p * 5));
+      }
       if (p.sway) { rz = -Math.sin(time * 1.1 + X * .35 + Z * .25) * p.sway; x -= rz * p.y * .6; }
       if (p.anim === 'smoke') { const q = (time * .22 + p.p) % 1; y += q * .9; x += q * .3; k *= Math.sin(q * Math.PI) * (.6 + q); }
       else if (p.anim === 'spin') { // turns around the point x, y, z, shifted from it by arm (outwards) and side

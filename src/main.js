@@ -8,12 +8,14 @@ const STEP = 2.4; // seconds per generation
 const $ = q => document.querySelector(q);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const start = createStart();
-let field = start.at(-1), generation = 0, startHour = START_HOUR;
+let field = emptyField(), generation = 0, startHour = START_HOUR;
 let playing = true, sinceStep = 0, last = 0;
 
 const scene = createScene({ calm });
-for (const f of start) scene.sync(f, { instant: true });
+function start(n) {
+  for (field of createStart(n)) scene.sync(field, { instant: true });
+}
+start();
 
 /* ───────── Controls ───────── */
 function toggle() {
@@ -69,10 +71,12 @@ scene.onFrame(ms => {
   showClock(hour, night > .2);
 });
 
-// for console debugging: life.hour = 20, life.live, life.put([15, 15], [16, 15]), life.skip(12)
+// for console debugging: life.hour = 20, life.live, life.put([15, 15], [16, 15]), life.skip(12),
+// life.start(8): one of the starts, 0-7 with chaos, 8 and 9 with the flower garden
 window.life = {
   set hour(h) { startHour = h; generation = sinceStep = 0; },
   put(...cells) { for (const [x, y] of cells) field = toggleCell(field, x, y); scene.sync(field, { eager: true }); },
+  start,
   skip(generations) { while (generations-- > 0) step(); },
   get live() { return field.age.filter(a => a).length; },
 };

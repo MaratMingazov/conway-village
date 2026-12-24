@@ -1,15 +1,17 @@
 // What a cell looks like. Reads the field, never changes it.
 import { N } from './life.js';
-import { findBlocks, findBlinkers, findLakes, findGliders } from './figures.js';
+import { findBlocks, findBlinkers, findLakes, findGliders, findEights } from './figures.js';
 import { P, of } from './parts.js';
 import { grass, bush, pine, leafy, reeds, water, G1, G2, G3, FALL, PINE } from './nature.js';
 import { tent, hut, house, mill, wheat, ROOF, WALL, ACCENT, LOGS, TENTS, MILL_CAPS } from './buildings.js';
 import { horse } from './horse.js';
+import { flowers, PINK, LILAC } from './garden.js';
 
 // 0 empty, 1 grass, 2 bush, 3 tree, 4 tent, 5 hut, 6 house with smoke,
 // 7 lake shore (living cells), 8 water (empty cells inside a lake),
-// 9 windmill (center of a blinker), 10 wheat (its ends), 11 horse (every cell of a glider)
-const TENT = 4, HUT = 5, HOUSE = 6, SHORE = 7, WATER = 8, MILL = 9, WHEAT = 10, HORSE = 11;
+// 9 windmill (center of a blinker), 10 wheat (its ends), 11 horse (every cell of a glider),
+// 12 pink and 13 lilac flowers (the two halves of a figure eight)
+const TENT = 4, HUT = 5, HOUSE = 6, SHORE = 7, WATER = 8, MILL = 9, WHEAT = 10, HORSE = 11, FLOWERS = 12;
 const isBuilding = stage => stage >= TENT && stage <= HOUSE;
 export const isWater = stage => stage === WATER;
 
@@ -48,6 +50,7 @@ export function stages(field) {
     for (const i of hollow) out[i] = WATER;
   }
   for (const { cells } of findGliders(field)) for (const i of cells) out[i] = HORSE;
+  for (const halves of findEights(field)) halves.forEach((cells, half) => { for (const i of cells) out[i] = FLOWERS + half; });
   return out;
 }
 
@@ -62,9 +65,10 @@ export const ISLAND = {
     ['#cbb98a'], ['#d3bd90'], ['#d9c49b'],
     ['#9dbd8f', '#94b588'], ['#5fb0c0'],
     ['#d3bd90'], ['#dcc06a'], ['#dcc083', '#d6b97b'],
+    ['#dba9ad', '#d8a0a8'], ['#bba6cf', '#b39cca'],
   ],
-  lift: [0, .06, .12, .18, .04, .08, .14, .08, -.1, .1, .05, .03], // by stage: how much the tile rises
-  tall: [0, .4, .5, 1.5, .5, .65, 1.1, .65, 0, 1.5, .5, 1.05], // by stage: height of the model, for picking with the mouse
+  lift: [0, .06, .12, .18, .04, .08, .14, .08, -.1, .1, .05, .03, .04, .04], // by stage: how much the tile rises
+  tall: [0, .4, .5, 1.5, .5, .65, 1.1, .65, 0, 1.5, .5, 1.05, .55, .55], // by stage: height of the model, for picking with the mouse
   size: { [HORSE]: .62 }, // by stage: scale of the model, 1 if not listed
   // by stage: what stands on the tile. Only living cells have anything, except for the flat water
   make: {
@@ -80,6 +84,8 @@ export const ISLAND = {
     [MILL]: r => mill(of(r, MILL_CAPS)),
     [WHEAT]: r => wheat(r),
     [HORSE]: horse,
+    [FLOWERS]: r => flowers(r, PINK),
+    [FLOWERS + 1]: r => flowers(r, LILAC),
   },
   // what stands on the rim
   deco: r => {

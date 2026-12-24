@@ -1,5 +1,5 @@
 // Recognizes well-known figures. Only for the picture: the rules never look here.
-import { N } from './life.js';
+import { N, emptyField, evolve, toggleCell } from './life.js';
 
 // X living cell, o empty cell inside the figure, . any other empty cell
 const BLOCK = [['XX', 'XX']];
@@ -22,13 +22,37 @@ const GLIDERS = [
 
 const alive = (age, x, y) => x >= 0 && y >= 0 && x < N && y < N && age[y * N + x] > 0;
 
-// a figure counts only when nobody else touches it, so the ring around it must be empty too
-function matches(age, shape, x, y) {
+// a figure counts only when nobody else touches it: every tile next to its living cells must be empty.
+// Returns the offsets [x, y] of the living cells and of those empty tiles
+function outline(shape) {
+  const lives = (k, j) => shape[j]?.[k] === 'X', living = [], empty = [];
   for (let j = -1; j <= shape.length; j++) for (let k = -1; k <= shape[0].length; k++) {
-    if (alive(age, x + k, y + j) !== (shape[j]?.[k] === 'X')) return false;
+    if (lives(k, j)) living.push([k, j]);
+    else if ([-1, 0, 1].some(b => [-1, 0, 1].some(a => lives(k + a, j + b)))) empty.push([k, j]);
   }
-  return true;
+  return { living, empty };
 }
+const outlines = new Map(); // by shape, so that each is worked out once
+function matches(age, shape, x, y) {
+  if (!outlines.has(shape)) outlines.set(shape, outline(shape));
+  const { living, empty } = outlines.get(shape);
+  return living.every(([k, j]) => alive(age, x + k, y + j)) && !empty.some(([k, j]) => alive(age, x + k, y + j));
+}
+
+// all the forms a figure goes through while it repeats, found by letting it live in the middle of the field
+function phases(shape, period) {
+  const at = N / 2 - 3, forms = [];
+  let field = emptyField();
+  shape.forEach((row, j) => [...row].forEach((c, k) => { if (c === 'X') field = toggleCell(field, at + k, at + j); }));
+  for (let g = 0; g < period; g++, field = evolve(field)) {
+    const cells = [...field.age.keys()].filter(i => field.age[i]), xs = cells.map(i => i % N), ys = cells.map(i => i / N | 0);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 + 1, h = Math.max(...ys) - y0 + 1;
+    forms.push(Array.from({ length: h }, (_, j) => Array.from({ length: w }, (_, k) => field.age[(y0 + j) * N + x0 + k] ? 'X' : '.').join('')));
+  }
+  return forms;
+}
+const EIGHT = phases(['XXX...', 'XXX...', 'XXX...', '...XXX', '...XXX', '...XXX'], 8);
+const EIGHT_FLIPPED = EIGHT.map(flipX);
 
 // returns the indexes of the living cells and of the empty cells inside for every figure found
 function find({ age }, shapes) {
@@ -60,4 +84,18 @@ export function findGliders(field) {
       .filter(({ cells }) => old.some(o => o.cells.filter(i => cells.includes(i)).length === 3))
       .map(({ cells }) => ({ cells, dx, dy }));
   });
+}
+
+// A figure eight is two squares that keep opening and closing around their common corner.
+// Returns its cells in two halves; cells right between the squares go to both in turn
+export function findEights(field) {
+  return [1, -1].flatMap(way => find(field, way === 1 ? EIGHT : EIGHT_FLIPPED).map(({ cells }) => {
+    const middle = f => (Math.min(...cells.map(f)) + Math.max(...cells.map(f))) / 2;
+    const X = i => i % N, Y = i => i / N | 0, x = middle(X), y = middle(Y), halves = [[], []];
+    for (const i of cells) {
+      const side = (X(i) - x) * way + Y(i) - y;
+      halves[side ? +(side > 0) : X(i) % 2].push(i);
+    }
+    return halves;
+  }));
 }
