@@ -10,6 +10,7 @@ import { GEO, MAT, coloredInstances, createInstances } from './instances.js';
 import { createClouds, createBirds } from './scenery.js';
 import { createDaylight } from './daylight.js';
 import { createPointer } from './pointer.js';
+import { SHADOW_EVERY, createQuality } from './quality.js';
 
 const PICTURE_FOV = 36; // a square picture that holds the whole island at the usual distance
 const RIM = 2.7; // width of the decorative rim around the playing field
@@ -39,6 +40,7 @@ export function createScene({ calm }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
   document.body.prepend(renderer.domElement);
 
   const camera = new THREE.PerspectiveCamera(28, 1, 1, 300);
@@ -55,8 +57,10 @@ export function createScene({ calm }) {
 
   const pointer = createPointer(renderer.domElement, camera, tiles, tileMesh);
 
+  const quality = createQuality(() => size());
+  let frame = 0;
   function size() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(quality.ratio);
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.fov = camera.aspect < 1 ? 50 : 28;
@@ -128,6 +132,7 @@ export function createScene({ calm }) {
     },
     // returns how dark it is, 0..1
     draw({ dt, time, hour }) {
+      quality.frame();
       const night = daylight.update(hour, time);
       const hovered = pointer.hovered();
       controls.autoRotate = !calm && !hovered; // hold still while the player aims
@@ -136,6 +141,7 @@ export function createScene({ calm }) {
       clouds.update(time);
       birds.update(time);
       controls.update();
+      renderer.shadowMap.needsUpdate = frame++ % SHADOW_EVERY === 0;
       renderer.render(scene, camera);
       return night;
     },
@@ -189,7 +195,7 @@ function createGround(scene) {
     underMesh.setMatrixAt(i, O.matrix);
     underMesh.setColorAt(i, color.set(c));
   });
-  const tileMesh = coloredInstances(new RoundedBoxGeometry(.985, .6, .985, 2, .07), MAT.smooth, tiles.length);
+  const tileMesh = coloredInstances(new RoundedBoxGeometry(.985, .6, .985, 1, .07), MAT.smooth, tiles.length);
   for (const mesh of [underMesh, tileMesh]) { mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh); }
   return { tiles, tileMesh };
 }

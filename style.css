@@ -62,3 +62,9 @@ button:hover, button:focus-visible, .ways a:hover, .ways a:focus-visible { backg
 @media (max-width: 1000px) { .card { max-height: calc(100dvh - 120px); } }
 @media (max-width: 480px) { .card { left: 16px; right: 16px; top: 16px; width: auto; } }
 @media (max-width: 440px) { #ui { gap: 6px; } #ui button { padding-inline: 11px; } #play { min-width: 76px; } #snap span { display: none; } }
+/* blurring what is behind the buttons every frame is hard work for a phone */
+@media (pointer: coarse) {
+  body { --button: rgba(255, 255, 255, .55); --card: rgba(255, 252, 244, .94); }
+  body.dark { --button: rgba(110, 132, 190, .38); --card: rgba(28, 38, 74, .94); }
+  #ui div, .card { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

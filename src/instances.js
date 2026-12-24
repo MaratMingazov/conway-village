@@ -90,6 +90,12 @@ export function createInstances(scene, capacity) {
       mesh.setMatrixAt(mesh.count, O.matrix);
       mesh.setColorAt(mesh.count++, color);
     },
-    end() { for (const m of meshes.values()) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; },
+    end() {
+      for (const m of meshes.values()) for (const data of [m.instanceMatrix, m.instanceColor]) {
+        data.clearUpdateRanges(); // send only the part in use, not the whole capacity
+        data.addUpdateRange(0, m.count * data.itemSize);
+        data.needsUpdate = m.count > 0;
+      }
+    },
   };
 }

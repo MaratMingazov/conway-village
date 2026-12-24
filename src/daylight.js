@@ -1,5 +1,6 @@
 // Time of day: sky, sun, moon and stars. Follows the generations, never affects the cells.
 import * as THREE from 'three';
+import { SHADOW_SIZE } from './quality.js';
 
 export const DAY_LENGTH = 100, START_HOUR = 6; // DAY_LENGTH: generations per day
 const DAWN = 5, DUSK = 21; // the sun is up between DAWN and DUSK
@@ -21,7 +22,7 @@ const HOURS = [
 export function createDaylight(scene, clouds, birds) {
   const now = HOURS[0][1].map(q => q.isColor ? q.clone() : q), [top, mid, low, ambientSky, ambientGround, , lightColor, , cloudColor, cloudGlow] = now;
   const ambient = new THREE.HemisphereLight(), light = new THREE.DirectionalLight(); // one light plays both the sun and the moon
-  light.castShadow = true; light.shadow.mapSize.set(4096, 4096); light.shadow.radius = 5; light.shadow.normalBias = .04;
+  light.castShadow = true; light.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE); light.shadow.radius = 5; light.shadow.normalBias = .04;
   Object.assign(light.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 95 });
   const U = { top: { value: top }, mid: { value: mid }, low: { value: low }, night: { value: 0 }, time: { value: 0 }, aspect: { value: 1 }, sun: { value: new THREE.Vector2() }, moon: { value: new THREE.Vector2() }, glow: { value: new THREE.Vector3() } };
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false,
