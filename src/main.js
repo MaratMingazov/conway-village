@@ -20,10 +20,16 @@ function toggle() {
 }
 $('#play').onclick = toggle;
 addEventListener('keydown', e => {
-  if (e.code !== 'Space' || e.repeat || e.target === $('#play')) return; // a focused button handles Space itself
+  if (e.code !== 'Space' || e.repeat || e.target.closest?.('button')) return; // a focused button handles Space itself
   e.preventDefault();
   toggle();
 });
+
+$('#clear').onclick = e => {
+  if (e.detail) e.target.blur(); // after a mouse click Space should pause again, not clear once more
+  field = emptyField();
+  scene.sync(field);
+};
 
 scene.onCellClick((x, y) => {
   field = toggleCell(field, x, y);
