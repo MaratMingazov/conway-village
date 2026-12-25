@@ -51,7 +51,7 @@ const LOOKS = {
   pink: { tile: ['#dba9ad', '#d8a0a8'], lift: .04, tall: .55, seed: 13, make: r => flowers(r, PINK) },
   lilac: { tile: ['#bba6cf', '#b39cca'], lift: .04, tall: .55, seed: 14, make: r => flowers(r, LILAC) },
 };
-export const isWater = look => look === LOOKS.water;
+export const isWater = look => look === LOOKS.water, isTree = look => look === LOOKS.tree;
 
 // a dead cell keeps the tile color it had in life and slowly returns to the usual green
 const FADE = 12; // generations

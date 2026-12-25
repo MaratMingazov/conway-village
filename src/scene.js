@@ -4,13 +4,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { N, C, edge, inside } from './life.js';
 import { createRuins } from './ruins.js';
-import { ISLAND, lookAt, lookAfterClicks, modelOf, isWater, traceLeft } from './look.js';
+import { ISLAND, lookAt, lookAfterClicks, modelOf, isWater, isTree, traceLeft } from './look.js';
 import { of } from './parts.js';
 import { rng, seedOf } from './random.js';
 import { GEO, MAT, coloredInstances, createInstances } from './instances.js';
 import { createClouds, createBirds } from './scenery.js';
 import { createDaylight } from './daylight.js';
 import { createPointer } from './pointer.js';
+import { createTouch } from './touch.js';
 import { SHADOW_EVERY, createQuality } from './quality.js';
 
 const PICTURE_FOV = 36; // a square picture that holds the whole island at the usual distance
@@ -58,6 +59,7 @@ export function createScene({ calm }) {
 
   let ruins = createRuins(), last; // last: the looks of the last generation
 
+  const touch = calm ? null : createTouch(scene, tiles, isTree, birds.material);
   const pointer = createPointer(renderer.domElement, camera, tiles, tileMesh);
 
   const quality = createQuality(() => size());
@@ -80,7 +82,8 @@ export function createScene({ calm }) {
       t.color.lerp(t.toColor, f);
       t.top += (t.level + (t.play ? t.look.lift : 0) - t.top) * f;
       t.hover += ((t === hovered ? 1 : 0) - t.hover) * quick;
-      O.position.set(t.X, t.top - .3, t.Z);
+      t.shown = t.top + (touch && t.play ? touch.lift(t) : 0);
+      O.position.set(t.X, t.shown - .3, t.Z);
       O.updateMatrix();
       tileMesh.setMatrixAt(i, O.matrix);
       tileMesh.setColorAt(i, tint.copy(t.color).lerp(HOVER, t.hover * .6));
@@ -97,7 +100,7 @@ export function createScene({ calm }) {
       const grow = Math.max(.001, o.dying ? smooth(o.grown) : spring(o.grown)) * o.size;
       for (const p of o.parts) {
         const color = p.water ? tint.copy(p.col).lerp(HOVER, o.tile.hover * .6) : p.col; // water covers the tile, so it shows the highlight itself
-        things.put(p, o.tile.X, o.tile.top, o.tile.Z, o.rot, grow, time, night, color);
+        things.put(p, o.tile.X, o.tile.shown, o.tile.Z, o.rot, grow, time, night, color);
       }
     }
     things.end();
@@ -129,6 +132,7 @@ export function createScene({ calm }) {
         else if (t.thing) { t.thing.dying = true; t.thing.wait = byHand ? 0 : t.v * .7; }
         t.thing = null;
         t.look = look;
+        if (byHand) touch?.at(t, field.age[t.i] > 0);
         if (look.make) {
           t.thing = { tile: t, grown: instant ? 1 : 0, wait: instant || byHand ? 0 : .35 + t.v * .8, ...cellModel(look, t.x, t.y) };
           if (heading.has(t.i)) t.thing.rot = heading.get(t.i);
@@ -142,6 +146,7 @@ export function createScene({ calm }) {
       const night = daylight.update(hour, time);
       const hovered = pointer.hovered();
       controls.autoRotate = !calm && !hovered; // hold still while the player aims
+      touch?.update(dt);
       drawTiles(dt, hovered);
       drawThings(dt, time, night);
       clouds.update(time);

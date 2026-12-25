@@ -26,26 +26,35 @@ export function createClouds(scene) {
   } };
 }
 
+// a bird is two wings, it looks along +z
+export function createBird(material) {
+  const bird = new THREE.Group();
+  for (const side of [1, -1]) {
+    const wing = new THREE.BufferGeometry();
+    wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.13, 0, 0, .13, side * .5, 0, .08], 3));
+    bird.add(new THREE.Mesh(wing, material));
+  }
+  return bird;
+}
+export function flap(bird, t, wide) {
+  bird.children[0].rotation.z = Math.sin(t) * wide;
+  bird.children[1].rotation.z = -Math.sin(t) * wide;
+}
+
 export function createBirds(scene) {
   const birds = [];
   const material = new THREE.MeshBasicMaterial({ color: '#fffdf5', side: THREE.DoubleSide, transparent: true }); // fades out at night
   for (let i = 0; i < 5; i++) {
-    const bird = new THREE.Group();
-    for (const side of [1, -1]) {
-      const wing = new THREE.BufferGeometry();
-      wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.13, 0, 0, .13, side * .5, 0, .08], 3));
-      bird.add(new THREE.Mesh(wing, material));
-    }
+    const bird = createBird(material);
     birds.push(bird);
     scene.add(bird);
   }
   return { material, update(time) {
     birds.forEach((bird, i) => {
-      const a = -time * .13 - i * .07, r = 12 + (i % 2) * 1.3, flap = Math.sin(time * 5 + i) * .45;
+      const a = -time * .13 - i * .07, r = 12 + (i % 2) * 1.3;
       bird.position.set(Math.cos(a) * r, 6.5 + Math.sin(time * .4 + i) * .4, Math.sin(a) * r);
       bird.rotation.y = -a + Math.PI;
-      bird.children[0].rotation.z = flap;
-      bird.children[1].rotation.z = -flap;
+      flap(bird, time * 5 + i, .45);
     });
   } };
 }
