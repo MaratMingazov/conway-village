@@ -55,7 +55,7 @@ export function createInstances(scene, capacity) {
       if (mesh.count >= capacity) return;
       const c = Math.cos(rot), s = Math.sin(rot);
       let y = p.y, along = p.z, k = grow, rx = p.rx || 0, rz = p.tilt || 0; // along: z of the part before the model is turned
-      if (p.anim === 'gallop') {
+      if (p.anim === 'joints') {
         const t = time * p.tempo + p.start;
         for (const j of p.joints) {
           const a = j.bend(t), dy = y - j.y, dz = along - j.z;
@@ -63,7 +63,7 @@ export function createInstances(scene, capacity) {
           along = j.z + dy * Math.sin(a) + dz * Math.cos(a);
           rx += a;
         }
-        y += .06 + .06 * Math.sin(t + 2);
+        y += p.bob * (1 + Math.sin(t + 2));
       }
       else if (p.anim === 'dust') { const q = (time * .9 + p.p) % 1; along -= q * .6; y += q * .16; k *= Math.sin(q * Math.PI); }
       let x = p.x * c + along * s, z = -p.x * s + along * c;

@@ -20,6 +20,8 @@ const GLIDERS = [
   { dx: -1, dy: -1, shapes: GLIDER.map(flipX).map(flipY) },
 ];
 
+const SPACESHIP = ['.X..X', 'X....', 'X...X', 'XXXX.']; // lightweight spaceship, flies left
+
 const alive = (age, x, y) => x >= 0 && y >= 0 && x < N && y < N && age[y * N + x] > 0;
 
 // a figure counts only when nobody else touches it: every tile next to its living cells must be empty.
@@ -54,6 +56,15 @@ function phases(shape, period) {
 const EIGHT = phases(['XXX...', 'XXX...', 'XXX...', '...XXX', '...XXX', '...XXX'], 8);
 const EIGHT_FLIPPED = EIGHT.map(flipX);
 
+const turn = shape => [...shape[0]].map((_, k) => shape.map(row => row[k]).join('')); // x and y change places
+const FLIES_LEFT = phases(SPACESHIP, 4);
+const SPACESHIPS = [
+  { dx: -1, dy: 0, shapes: FLIES_LEFT },
+  { dx: 1, dy: 0, shapes: FLIES_LEFT.map(flipX) },
+  { dx: 0, dy: -1, shapes: FLIES_LEFT.map(turn) },
+  { dx: 0, dy: 1, shapes: FLIES_LEFT.map(turn).map(flipY) },
+];
+
 // returns the indexes of the living cells and of the empty cells inside for every figure found
 function find({ age }, shapes) {
   const found = [];
@@ -74,17 +85,20 @@ export const findBlocks = field => find(field, BLOCK);
 export const findBlinkers = field => find(field, BLINKER);
 export const findLakes = field => find(field, LAKES);
 
-// Gliders that were gliders a generation ago too, so chance shapes in the chaos don't count.
-// dx, dy: where it flies
-export function findGliders(field) {
+// Flying figures that were already flying a generation ago, so chance shapes in the chaos don't count.
+// shared: how many cells at least live through a generation. dx, dy: where it flies
+function findFlying(field, kinds, shared) {
   const before = { age: field.age.map((age, i) => +(age > 1 || field.died[i] === 1)) };
-  return GLIDERS.flatMap(({ dx, dy, shapes }) => {
+  return kinds.flatMap(({ dx, dy, shapes }) => {
     const old = find(before, shapes);
     return find(field, shapes)
-      .filter(({ cells }) => old.some(o => o.cells.filter(i => cells.includes(i)).length === 3))
+      .filter(({ cells }) => old.some(o => o.cells.filter(i => cells.includes(i)).length >= shared))
       .map(({ cells }) => ({ cells, dx, dy }));
   });
 }
+
+export const findGliders = field => findFlying(field, GLIDERS, 3);
+export const findSpaceships = field => findFlying(field, SPACESHIPS, 4);
 
 // A figure eight is two squares that keep opening and closing around their common corner.
 // Returns its cells in two halves; cells right between the squares go to both in turn

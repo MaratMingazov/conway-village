@@ -1,11 +1,12 @@
 // What a cell looks like. Reads the field, never changes it.
 import { N } from './life.js';
-import { findBlocks, findBlinkers, findLakes, findGliders, findEights } from './figures.js';
+import { findBlocks, findBlinkers, findLakes, findGliders, findSpaceships, findEights } from './figures.js';
 import { P, of } from './parts.js';
 import { seedOf } from './random.js';
 import { grass, bush, pine, leafy, reeds, water, G1, G2, G3, FALL, PINE } from './nature.js';
 import { tent, hut, house, mill, wheat, ROOF, WALL, ACCENT, LOGS, TENTS, MILL_CAPS } from './buildings.js';
 import { horse } from './horse.js';
+import { sheep } from './sheep.js';
 import { flowers, PINK, LILAC } from './garden.js';
 
 // how a model is turned on its tile
@@ -40,6 +41,8 @@ const LOOKS = {
   wheat: { tile: ['#dcc06a'], lift: .05, tall: .5, seed: 11, turn: alongGrid, make: r => wheat(r) },
   // glider
   horse: { tile: ['#dcc083', '#d6b97b'], lift: .03, tall: 1.05, size: .62, seed: 12, make: horse },
+  // lightweight spaceship
+  sheep: { tile: ['#a3bd62', '#9cb75d'], lift: .04, tall: .8, size: .62, seed: 15, make: sheep },
   // the two halves of a figure eight
   pink: { tile: ['#dba9ad', '#d8a0a8'], lift: .04, tall: .55, seed: 13, make: r => flowers(r, PINK) },
   lilac: { tile: ['#bba6cf', '#b39cca'], lift: .04, tall: .55, seed: 14, make: r => flowers(r, LILAC) },
@@ -75,6 +78,10 @@ export function lookAt(field) {
   }
   for (const { cells, dx, dy } of findGliders(field)) {
     paint(cells, LOOKS.horse);
+    for (const i of cells) heading.set(i, Math.atan2(dx, dy));
+  }
+  for (const { cells, dx, dy } of findSpaceships(field)) {
+    paint(cells, LOOKS.sheep);
     for (const i of cells) heading.set(i, Math.atan2(dx, dy));
   }
   for (const [one, other] of findEights(field)) {

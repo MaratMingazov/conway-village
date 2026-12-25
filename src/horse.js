@@ -1,5 +1,5 @@
 // Galloping horse, looks along +z, about two tiles long at full size.
-import { P, of } from './parts.js';
+import { P, of, joint } from './parts.js';
 
 const COATS = [ // coat, mane and tail, lower legs
   ['#a8643a', '#5b3423', '#8a4f2e'], ['#7f4b31', '#2f2624', '#3a2c28'], ['#e6dfd2', '#b5aa9b', '#cfc6b8'],
@@ -7,9 +7,6 @@ const COATS = [ // coat, mane and tail, lower legs
 ];
 const HOOF = '#3a3230', DUST = '#e6cf9a';
 const TEMPO = 7.5; // speed of the gallop, radians per second
-
-// A joint bends everything below it around the point y, z. Joints go from the nearest to the part up to the body.
-const joint = (y, z, bend) => ({ y, z, bend });
 
 function leg(x, z, thick, phase, coat, low) {
   const hip = joint(.92, z, t => .62 * Math.sin(t + phase));
@@ -38,7 +35,7 @@ export function horse(r) {
     ...leg(-.12, -.36, .095, 2.9, coat, low), ...leg(.12, -.36, .095, 3.6, coat, low),
   ];
   const rock = joint(.95, 0, t => .09 * Math.sin(t + .6)); // the whole horse rocks back and forth
-  for (const p of body) Object.assign(p, { anim: 'gallop', start, tempo: TEMPO, joints: [...(p.joints || []), rock] });
+  for (const p of body) Object.assign(p, { anim: 'joints', start, tempo: TEMPO, bob: .06, joints: [...(p.joints || []), rock] });
   const dust = [0, .33, .66].map(q => P('ball', (q - .33) * .5, .08, -.45, .085, .065, .085, DUST, { anim: 'dust', p: q + start, noShadow: 1 }));
   return [...body, ...dust];
 }
