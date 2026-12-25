@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { N, C, edge, inside } from './life.js';
 import { createRuins } from './ruins.js';
-import { ISLAND, lookAt, modelOf, isWater, traceLeft } from './look.js';
+import { ISLAND, lookAt, lookAfterClicks, modelOf, isWater, traceLeft } from './look.js';
 import { of } from './parts.js';
 import { rng, seedOf } from './random.js';
 import { GEO, MAT, coloredInstances, createInstances } from './instances.js';
@@ -56,7 +56,7 @@ export function createScene({ calm }) {
   const clouds = createClouds(scene), birds = createBirds(scene);
   const daylight = createDaylight(scene, clouds.material, birds.material);
 
-  let ruins = createRuins();
+  let ruins = createRuins(), last; // last: the looks of the last generation
 
   const pointer = createPointer(renderer.domElement, camera, tiles, tileMesh);
 
@@ -111,11 +111,12 @@ export function createScene({ calm }) {
 
   return {
     // compare field and picture: old things wither, new ones sprout, each with its own delay.
-    // instant: skip the animation, byHand: a click, not a generation, so there is no delay and no house breaks,
+    // instant: skip the animation, byHand: a click, not a generation, so there is no delay and only the clicked cells change,
     // anew: a different field, forget what was there
     sync(field, { instant = false, byHand = false, anew = false } = {}) {
       if (anew) ruins = createRuins();
-      const { looks, heading } = lookAt(field, ruins, byHand);
+      if (!byHand) last = lookAt(field, ruins);
+      const { looks, heading } = byHand ? lookAfterClicks(last, field) : last;
       for (const t of tiles) if (t.play) {
         const look = looks[t.i];
         t.toColor.set(look.tile[Math.floor(t.v * look.tile.length)]);

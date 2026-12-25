@@ -62,22 +62,22 @@ const nature = age => !age ? LOOKS.empty : age < 3 ? LOOKS.grass : age < 8 ? LOO
 const HOMES = [LOOKS.tent, LOOKS.hut, LOOKS.house]; // from the youngest to the oldest
 const homeByAge = age => age < 12 ? -1 : age < 16 ? 0 : age < 24 ? 1 : 2;
 
-// The look of every cell, layer over layer: nature, ruins, houses, other figures that have stood long enough.
-// ruins: remembers the houses, see ruins.js. byHand: the player changed the field and time stands still, so no house breaks yet
+// The look of every cell in a new generation, layer over layer: nature, ruins, houses, other figures that have stood long enough.
+// ruins: remembers the houses, see ruins.js
 // heading: which way the cells that run are facing, by index of the cell
-export function lookAt(field, ruins, byHand) {
+export function lookAt(field, ruins) {
   const looks = [], heading = new Map();
   const youngest = cells => Math.min(...cells.map(i => field.age[i])); // decides for the whole figure, so it grows together
   const paint = (cells, look) => { for (const i of cells) looks[i] = look; };
 
-  const homes = new Map(byHand ? ruins.homes().filter(([i]) => field.age[i]) : []);
+  const homes = new Map();
   for (const { cells } of findBlocks(field)) {
     // a house that lost a cell and got it back is still a house
     const before = Math.min(...cells.map(i => HOMES.indexOf(ruins.homeAt(i))));
     const look = HOMES[Math.max(before, homeByAge(youngest(cells)))];
     if (look) for (const i of cells) homes.set(i, look);
   }
-  if (!byHand) ruins.step(homes);
+  ruins.step(homes);
 
   field.age.forEach((living, i) => {
     const cell = living ? ruins.at(i, living) : { age: 0 };
@@ -107,7 +107,14 @@ export function lookAt(field, ruins, byHand) {
     paint(one, LOOKS.pink);
     paint(other, LOOKS.lilac);
   }
-  return { looks, heading };
+  return { looks, heading, field };
+}
+
+// The look after the player's clicks. Time stands still, so only the clicked cells differ from the generation before them.
+// last: what lookAt returned for that generation
+export function lookAfterClicks(last, field) {
+  const looks = last.looks.map((look, i) => !last.field.age[i] === !field.age[i] ? look : nature(field.age[i]));
+  return { looks, heading: last.heading };
 }
 
 // the model of a look for the tile x, y: always the same one for the same tile

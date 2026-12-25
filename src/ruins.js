@@ -1,5 +1,5 @@
 // Remembers where houses stood, so that a broken one can leave ruins. Only for the picture: the rules never look here.
-// Clicks do not break anything, only a generation does: step() is called once per generation.
+// step() is called once per generation, clicks do not get here.
 import { N } from './life.js';
 
 const RUINS = 6; // generations that whatever lives on the place of a broken house looks like ruins
@@ -11,7 +11,6 @@ export function createRuins() {
   const broken = new Map(); // cell of a broken house or next to it → { since: generations, home: look of the house, if one stood right here }
   return {
     homeAt: i => homes.get(i),
-    homes: () => [...homes],
     // now: the houses of this generation, cell → look
     step(now) {
       for (const [i, place] of broken) if (++place.since >= OVER) broken.delete(i);
