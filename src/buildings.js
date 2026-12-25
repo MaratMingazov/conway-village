@@ -1,5 +1,6 @@
 // Models of what people build and grow. The front of a building looks along +z.
 import { P, of, smoke } from './parts.js';
+import { grass, G1 } from './nature.js';
 
 export const ROOF = ['#c4593f', '#cf6e48', '#b34d44', '#4f7b8c', '#d08a45'];
 export const WALL = ['#f4e8d0', '#efdcbc', '#f8f0e0'];
@@ -61,6 +62,34 @@ export function house(h, wall, roof, accent) {
     P('ball', -.38, .09, .3, .1, .1, .1, '#76a04e'), P('ball', .38, .08, .27, .085, .085, .085, '#86ab4f'),
   ];
 }
+
+// what is left of a house: corners of the walls, a piece of the roof on the ground
+export function brokenHouse(r, wall, roof) {
+  const w = .62, d = .56;
+  // a wall crumbles in steps from its high corner; x, z: that corner, dx, dz: where the wall goes from it
+  const crumbling = (x, z, dx, dz, heights) => heights.map((h, i) => {
+    const step = (dx ? w : d) / heights.length, at = (i + .5) * step;
+    return P('box', x + dx * at, .06 + h / 2, z + dz * at, dx ? step : .07, h, dz ? step : .07, wall);
+  });
+  const low = () => .1 + r() * .1;
+  return [
+    P('box', 0, .04, 0, w + .06, .08, d + .06, STONE),
+    ...crumbling(-w / 2, -d / 2, 1, 0, [.62 + r() * .15, .5, .3, low()]), ...crumbling(-w / 2, -d / 2, 0, 1, [.62, .4, low()]), ...crumbling(w / 2, d / 2, 0, -1, [.26, low()]),
+    P('box', .06, .2, .08, .46, .055, .4, roof, { rx: .3, tilt: .45, r: r() * .6 }), P('box', -.1, .16, .2, .05, .05, .5, '#7c5a42', { rx: .25, r: .9 }),
+    ...stones(r, 4, wall), ...grass(r, 5, G1, .24, .42),
+  ];
+}
+const stones = (r, n, color) => Array.from({ length: n }, () => {
+  const size = .06 + r() * .06;
+  return P('gem', (r() - .5) * .85, size * .6, (r() - .5) * .85, size, size * .8, size, color, { r: r() * 6 });
+});
+// stones, planks and roof tiles that flew off a broken house
+export const rubble = r => [
+  ...stones(r, 5, STONE), ...stones(r, 3, of(r, WALL)),
+  ...[0, 1].map(i => P('box', (r() - .5) * .5, .07 + i * .05, (r() - .5) * .5, .5, .045, .09, '#8a6548', { r: r() * 6, tilt: .12 + r() * .15 })),
+  P('box', (r() - .5) * .4, .11, (r() - .5) * .4, .26, .045, .22, of(r, ROOF), { r: r() * 6, tilt: .4 }),
+  ...grass(r, 3, G1, .2, .42),
+];
 
 // windmill: stone base, plastered tower, turning sails
 export function mill(cap) {

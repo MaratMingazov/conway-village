@@ -17,7 +17,7 @@ let playing = true, sinceStep = 0, last = 0;
 
 const scene = createScene({ calm });
 function start(n) {
-  for (field of createStart(n)) scene.sync(field, { instant: true });
+  createStart(n).forEach((f, i) => scene.sync(field = f, { instant: true, anew: i === 0 }));
 }
 start();
 
@@ -38,7 +38,7 @@ addEventListener('click', e => { if (e.detail) e.target.closest?.('button')?.blu
 
 $('#clear').onclick = () => {
   field = emptyField();
-  scene.sync(field);
+  scene.sync(field, { anew: true });
 };
 
 createAbout();
@@ -49,7 +49,7 @@ const visits = createVisits();
 scene.onCellClick((x, y) => {
   visits.firstClick();
   field = toggleCell(field, x, y);
-  scene.sync(field, { eager: true });
+  scene.sync(field, { byHand: true });
 });
 
 function step() {
@@ -79,7 +79,7 @@ scene.onFrame(ms => {
 // life.start(8): one of the starts, 0-7 with chaos, 8 and 9 with the flower garden
 window.life = {
   set hour(h) { startHour = h; generation = sinceStep = 0; },
-  put(...cells) { for (const [x, y] of cells) field = toggleCell(field, x, y); scene.sync(field, { eager: true }); },
+  put(...cells) { for (const [x, y] of cells) field = toggleCell(field, x, y); scene.sync(field, { byHand: true }); },
   start,
   skip(generations) { while (generations-- > 0) step(); },
   get live() { return field.age.filter(a => a).length; },

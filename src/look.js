@@ -4,7 +4,7 @@ import { findBlocks, findBlinkers, findLakes, findGliders, findSpaceships, findE
 import { P, of } from './parts.js';
 import { seedOf } from './random.js';
 import { grass, bush, pine, leafy, reeds, water, G1, G2, G3, FALL, PINE } from './nature.js';
-import { tent, hut, house, mill, wheat, ROOF, WALL, ACCENT, LOGS, TENTS, MILL_CAPS } from './buildings.js';
+import { tent, hut, house, brokenHouse, rubble, mill, wheat, ROOF, WALL, ACCENT, LOGS, TENTS, MILL_CAPS } from './buildings.js';
 import { horse } from './horse.js';
 import { sheep } from './sheep.js';
 import { flowers, PINK, LILAC } from './garden.js';
@@ -33,6 +33,10 @@ const LOOKS = {
     make: r => { const roof = of(r, ROOF); return hut(of(r, LOGS), roof); } },
   house: { tile: ['#d9c49b'], lift: .14, tall: 1.1, seed: 5, turn: alongGrid,
     make: r => { const roof = of(r, ROOF); return house(.5 + r() * .16, of(r, WALL), roof, of(r, ACCENT)); } },
+  // a house that broke: cells of it that are still alive, and those that live around them
+  brokenHouse: { tile: ['#cdb98f'], lift: .06, tall: .7, seed: 5, turn: alongGrid,
+    make: r => { const roof = of(r, ROOF); r(); return brokenHouse(r, of(r, WALL), roof); } }, // same colors as the house had
+  rubble: { tile: ['#cbbd8c'], lift: .03, tall: .3, seed: 17, make: rubble },
   // pond and beehive: living cells are the shore, empty cells inside are the water
   shore: { tile: ['#9dbd8f', '#94b588'], lift: .08, tall: .65, seed: 8, make: r => r() < .25 ? leafy(r, .8, G3) : reeds(r) },
   water: { tile: ['#5fb0c0'], lift: -.1, tall: 0, seed: 9, turn: straight, make: r => water(r) },
@@ -55,16 +59,31 @@ export const traceLeft = died => Math.max(0, 1 - died / FADE); // 1 fresh, 0 gon
 
 const nature = age => !age ? LOOKS.empty : age < 3 ? LOOKS.grass : age < 8 ? LOOKS.bush : LOOKS.tree;
 
-// The look of every cell. Living cells are nature; figures that have stood long enough get their own look.
+const HOMES = [LOOKS.tent, LOOKS.hut, LOOKS.house]; // from the youngest to the oldest
+const homeByAge = age => age < 12 ? -1 : age < 16 ? 0 : age < 24 ? 1 : 2;
+
+// The look of every cell, layer over layer: nature, ruins, houses, other figures that have stood long enough.
+// ruins: remembers the houses, see ruins.js. byHand: the player changed the field and time stands still, so no house breaks yet
 // heading: which way the cells that run are facing, by index of the cell
-export function lookAt(field) {
-  const looks = Array.from(field.age, nature), heading = new Map();
+export function lookAt(field, ruins, byHand) {
+  const looks = [], heading = new Map();
   const youngest = cells => Math.min(...cells.map(i => field.age[i])); // decides for the whole figure, so it grows together
   const paint = (cells, look) => { for (const i of cells) looks[i] = look; };
+
+  const homes = new Map(byHand ? ruins.homes().filter(([i]) => field.age[i]) : []);
   for (const { cells } of findBlocks(field)) {
-    const age = youngest(cells);
-    if (age >= 12) paint(cells, age < 16 ? LOOKS.tent : age < 24 ? LOOKS.hut : LOOKS.house);
+    // a house that lost a cell and got it back is still a house
+    const before = Math.min(...cells.map(i => HOMES.indexOf(ruins.homeAt(i))));
+    const look = HOMES[Math.max(before, homeByAge(youngest(cells)))];
+    if (look) for (const i of cells) homes.set(i, look);
   }
+  if (!byHand) ruins.step(homes);
+
+  field.age.forEach((living, i) => {
+    const cell = living ? ruins.at(i, living) : { age: 0 };
+    looks[i] = !cell.ruins ? nature(cell.age) : cell.home && cell.home !== LOOKS.tent ? LOOKS.brokenHouse : LOOKS.rubble;
+  });
+  for (const [i, look] of homes) looks[i] = look;
   for (const { cells } of findBlinkers(field)) {
     const [end, center, otherEnd] = cells;
     if (field.age[center] < 8) continue; // the ends are newborn every time, only the center gets old

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { N, C, edge, inside } from './life.js';
+import { createRuins } from './ruins.js';
 import { ISLAND, lookAt, modelOf, isWater, traceLeft } from './look.js';
 import { of } from './parts.js';
 import { rng, seedOf } from './random.js';
@@ -54,6 +55,8 @@ export function createScene({ calm }) {
   const things = createInstances(scene, 7000), standing = new Set(); // what stands on the tiles, including what is withering
   const clouds = createClouds(scene), birds = createBirds(scene);
   const daylight = createDaylight(scene, clouds.material, birds.material);
+
+  let ruins = createRuins();
 
   const pointer = createPointer(renderer.domElement, camera, tiles, tileMesh);
 
@@ -108,9 +111,11 @@ export function createScene({ calm }) {
 
   return {
     // compare field and picture: old things wither, new ones sprout, each with its own delay.
-    // instant: skip the animation, eager: animate without the delay
-    sync(field, { instant = false, eager = false } = {}) {
-      const { looks, heading } = lookAt(field);
+    // instant: skip the animation, byHand: a click, not a generation, so there is no delay and no house breaks,
+    // anew: a different field, forget what was there
+    sync(field, { instant = false, byHand = false, anew = false } = {}) {
+      if (anew) ruins = createRuins();
+      const { looks, heading } = lookAt(field, ruins, byHand);
       for (const t of tiles) if (t.play) {
         const look = looks[t.i];
         t.toColor.set(look.tile[Math.floor(t.v * look.tile.length)]);
@@ -120,11 +125,11 @@ export function createScene({ calm }) {
         if (instant) { t.color.copy(t.toColor); t.top = t.level + look.lift; }
         if (look === t.look) continue;
         if (t.thing && instant) standing.delete(t.thing);
-        else if (t.thing) { t.thing.dying = true; t.thing.wait = eager ? 0 : t.v * .7; }
+        else if (t.thing) { t.thing.dying = true; t.thing.wait = byHand ? 0 : t.v * .7; }
         t.thing = null;
         t.look = look;
         if (look.make) {
-          t.thing = { tile: t, grown: instant ? 1 : 0, wait: instant || eager ? 0 : .35 + t.v * .8, ...cellModel(look, t.x, t.y) };
+          t.thing = { tile: t, grown: instant ? 1 : 0, wait: instant || byHand ? 0 : .35 + t.v * .8, ...cellModel(look, t.x, t.y) };
           if (heading.has(t.i)) t.thing.rot = heading.get(t.i);
           standing.add(t.thing);
         }
