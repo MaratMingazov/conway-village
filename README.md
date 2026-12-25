@@ -27,9 +27,10 @@ Press Pause, plant a shape on free land, press Resume.
 
 | Plant this | And see |
 |:---:|---|
-| 🟩🟩<br>🟩🟩 | Four together: wait and see who moves in |
-| 🟩🟩🟩 | Three in a row: something starts to turn |
-| ⬜🟩🟩⬜<br>🟩⬜⬜🟩<br>⬜🟩🟩⬜ | A ring of six: something appears inside |
+| 🟩🟩<br>🟩🟩 | <img src="docs/houses.jpg" width="450" alt="Four trees, then four tents, then four log cabins, then four houses with smoking chimneys"><br>Four together: grass grows into trees, then people come with tents, build log cabins and then houses |
+| 🟩🟩🟩 | <img src="docs/windmill.jpg" width="300" alt="A windmill between two patches of golden wheat"><br>Three in a row: a windmill among the wheat |
+| ⬜🟩🟩⬜<br>🟩⬜⬜🟩<br>⬜🟩🟩⬜<br><br>⬜🟩🟩⬜<br>🟩⬜⬜🟩<br>🟩⬜⬜🟩<br>⬜🟩🟩⬜ | <img src="docs/lakes.jpg" width="450" alt="A small lake and a bigger one, with reeds and trees on the shore"><br>A ring of six or eight: a lake appears inside |
+| ⬜🟩⬜⬜🟩<br>🟩⬜⬜⬜⬜<br>🟩⬜⬜⬜🟩<br>🟩🟩🟩🟩⬜ | <img src="docs/sheep.jpg" width="300" alt="A flock of white and black sheep running across the grass"><br>A lightweight spaceship: a flock of sheep runs across the island |
 
 Some shapes hide surprises. Can you find them?
 
