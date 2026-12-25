@@ -205,6 +205,9 @@ function createGround(scene) {
     underMesh.setColorAt(i, color.set(c));
   });
   const tileMesh = coloredInstances(new RoundedBoxGeometry(.985, .6, .985, 1, .07), MAT.smooth, tiles.length);
+  // Three.js measures the mesh once, the first time the mouse looks for a tile. If that happens before the first frame,
+  // the tiles have no places yet, and no tile would ever be found again. So the size is given here
+  tileMesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), N);
   for (const mesh of [underMesh, tileMesh]) { mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh); }
   return { tiles, tileMesh };
 }
