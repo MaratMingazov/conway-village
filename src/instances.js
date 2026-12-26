@@ -45,12 +45,15 @@ export function createInstances(scene, capacity) {
     }
     return mesh;
   }
+  let snow = 0;
   return {
+    // how much snow lies, 0..1
+    set snow(amount) { snow = amount; },
     begin() { for (const m of meshes.values()) m.count = 0; },
     // part p of a model standing at X, Y, Z; rot: turn of the model, grow: its scale,
     // time: for swaying, running, smoke and the like, night: how dark it is, 0..1
     put(p, X, Y, Z, rot, grow, time, night, color = p.col) {
-      if ((p.day && night > .99) || (p.night && night < .01)) return;
+      if ((p.day && night > .99) || (p.night && night < .01) || (p.snow && snow < .01)) return;
       const mesh = meshFor(p);
       if (mesh.count >= capacity) return;
       const c = Math.cos(rot), s = Math.sin(rot);
@@ -85,7 +88,7 @@ export function createInstances(scene, capacity) {
       const spread = p.rooted ? 1 : grow; // rooted parts grow out of the ground in place, others together from the center of the tile
       O.position.set(X + x * spread, Y + y * grow, Z + z * spread);
       O.rotation.set(rx, rot + (p.r || 0), rz);
-      O.scale.set(p.sx * k, p.sy * k, p.sz * k);
+      O.scale.set(p.sx * k, p.sy * k * (p.snow ? snow : 1), p.sz * k);
       O.updateMatrix();
       mesh.setMatrixAt(mesh.count, O.matrix);
       mesh.setColorAt(mesh.count++, color);

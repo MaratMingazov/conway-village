@@ -1,5 +1,5 @@
 // A bakers' yard: what a farm next to a barnyard turns into. Everything looks along +z, which is turned to the barnyard.
-import { P, of, smoke } from './parts.js';
+import { P, of, smoke, snow } from './parts.js';
 import { grass, G1 } from './nature.js';
 import { gabled, windowAt, house } from './buildings.js';
 
@@ -32,6 +32,7 @@ export function breadStall(r) {
   return [
     ...[-.33, .33].flatMap(x => [-.2, .2].map(dz => P('box', x, top / 2, z + dz, .035, top, .035, DOOR))),
     ...Array.from({ length: 7 }, (_, i) => P('gable', (i - 3) * .115, top, z, .56, .22, .115, AWNING[i % 2], { r: Math.PI / 2 })),
+    snow('gable', 0, top + .08, z, .37, .17, .82, { r: Math.PI / 2 }),
     P('box', 0, .13, z + .06, .62, .24, .3, WOOD), P('box', 0, .26, z + .06, .68, .03, .36, FRAME),
     ...[-.24, -.12, 0].flatMap((x, i) => [.0, .14].map(dz => P('ball', x, .305, z + dz, .045, .035, i % 2 ? .045 : .06, of(r, BREAD)))),
     P('cyl', .2, .31, z + .07, .09, .07, .09, ROOF), P('cyl', .2, .355, z + .07, .092, .025, .092, FRAME), P('ball', .2, .385, z + .07, .025, .025, .025, '#c4593f'),

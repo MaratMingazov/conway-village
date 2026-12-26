@@ -1,5 +1,5 @@
 // Models of what people build and grow. The front of a building looks along +z.
-import { P, of, smoke } from './parts.js';
+import { P, of, smoke, snow } from './parts.js';
 import { grass, G1 } from './nature.js';
 
 export const ROOF = ['#c4593f', '#cf6e48', '#b34d44', '#4f7b8c', '#d08a45'];
@@ -19,7 +19,9 @@ export function windowAt(x, y, z, nx, nz, size = .1) {
 export function gabled(w, h, d, rise, wall, roof, t = .055) {
   const a = Math.atan2(rise, w / 2), len = Math.hypot(w / 2, rise) + .09;
   const slope = side => P('box', side * (Math.cos(a) * len / 2 + Math.sin(a) * t / 2), h + rise - Math.sin(a) * len / 2 + Math.cos(a) * t / 2, 0, len, t, d + .14, roof, { tilt: -side * a });
-  return [P('box', 0, h / 2, 0, w, h, d, wall), P('gable', 0, h, 0, w, rise, d, wall), slope(-1), slope(1), P('box', 0, h + rise + .045, 0, .07, .05, d + .16, roof)];
+  // snow lies on the upper part of each side and over the ridge
+  const cover = side => { const l = len * .86, up = t + .02; return snow('box', side * (Math.cos(a) * l / 2 + Math.sin(a) * up), h + rise - Math.sin(a) * l / 2 + Math.cos(a) * up, 0, l, .05, d + .1, { tilt: -side * a }); };
+  return [cover(-1), cover(1), snow('box', 0, h + rise + t + .035, 0, .12, .07, d + .1), P('box', 0, h / 2, 0, w, h, d, wall), P('gable', 0, h, 0, w, rise, d, wall), slope(-1), slope(1), P('box', 0, h + rise + .045, 0, .07, .05, d + .16, roof)];
 }
 
 // ridge tent with stripes, an open entrance and a campfire
@@ -27,7 +29,7 @@ export function tent(canvas, stripe) {
   const w = .6, h = .46, d = .52, z = -.1;
   const logs = [0, 1, 2].map(i => P('box', .24, .03, .34, .17, .035, .035, '#7c5a42', { r: i * 1.05 }));
   return [
-    P('gable', 0, 0, z, w, h, d, canvas),
+    P('gable', 0, 0, z, w, h, d, canvas), snow('gable', 0, h * .5, z, w * .56, h * .57, d * 1.03),
     ...[-.17, .17].map(dz => P('gable', 0, 0, z + dz, w * 1.03, h * 1.03, .09, stripe)),
     P('gable', 0, 0, z + d / 2, w * .52, h * .78, .02, '#4f3d33'),
     ...[-1, 1].map(s => P('box', 0, h * .98, z + s * d / 2, .03, .1, .03, '#8a6548')),
@@ -59,7 +61,7 @@ export function house(h, wall, roof, accent) {
     ...[-1, 1].flatMap(s => [-.13, .13].flatMap(z => windowAt(s * w / 2, up, z, s, 0))),
     ...shutters, ...flowers,
     P('box', .17, chimney - .14, -.12, .11, .36, .11, '#a8806a'), P('box', .17, chimney + .05, -.12, .14, .04, .14, STONE), ...smoke(.17, chimney + .1, -.12),
-    P('ball', -.38, .09, .3, .1, .1, .1, '#76a04e'), P('ball', .38, .08, .27, .085, .085, .085, '#86ab4f'),
+    P('ball', -.38, .09, .3, .1, .1, .1, '#76a04e', { kind: 'bush' }), P('ball', .38, .08, .27, .085, .085, .085, '#86ab4f', { kind: 'bush' }),
   ];
 }
 
@@ -103,7 +105,7 @@ export function mill(cap) {
     ];
   });
   return [
-    P('cyl', 0, .09, 0, .33, .18, .33, STONE), P('cyl', 0, .56, 0, .285, .8, .285, '#f4ead6'), P('cyl', 0, .955, 0, .29, .05, .29, '#8a6548'), P('cone', 0, 1.17, 0, .33, .4, .33, cap),
+    P('cyl', 0, .09, 0, .33, .18, .33, STONE), P('cyl', 0, .56, 0, .285, .8, .285, '#f4ead6'), P('cyl', 0, .955, 0, .29, .05, .29, '#8a6548'), P('cone', 0, 1.17, 0, .33, .4, .33, cap), snow('cone', 0, 1.27, 0, .25, .29, .25),
     P('box', 0, .22, .27, .15, .28, .06, DOOR), ...windowAt(0, .6, .275, 0, 1, .09), ...windowAt(.275, .55, 0, 1, 0, .09), ...windowAt(-.275, .55, 0, -1, 0, .09), ...windowAt(0, .55, -.275, 0, -1, .09),
     P('box', 0, hub.y, .29, .05, .05, .16, '#7c5a42'), ...sails, P('gem', 0, hub.y, hub.z + .02, .05, .05, .05, '#7c5a42'),
   ];
@@ -114,7 +116,7 @@ export const wheat = r => {
   const parts = [];
   for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
     const x = (i - 2) * .18 + (r() - .5) * .05, z = (j - 2) * .18 + (r() - .5) * .09, h = .34 + r() * .12, color = of(r, ['#e2b64f', '#d9a941', '#ecc766']);
-    parts.push(P('blade', x, h / 2, z, .028, h, .028, '#cfae58', { sway: .1, rooted: 1 }), P('gem', x, h, z, .036, .1, .036, color, { sway: .1, rooted: 1 }));
+    parts.push(P('blade', x, h / 2, z, .028, h, .028, '#cfae58', { sway: .1, rooted: 1, kind: 'wheat' }), P('gem', x, h, z, .036, .1, .036, color, { sway: .1, rooted: 1, kind: 'wheat' }));
   }
   return parts;
 };

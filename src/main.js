@@ -7,12 +7,14 @@ import { createShare } from './share.js';
 import { createMusic } from './music.js';
 import { createVisits } from './visits.js';
 import { DAY_LENGTH, START_HOUR } from './daylight.js';
+import { SEASONS, SEASON_DAYS } from './seasons.js';
 
 const STEP = 2.4; // seconds per generation
 const $ = q => document.querySelector(q);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let field = emptyField(), generation = 0, startHour = START_HOUR;
+let field = emptyField(), generation = 0;
+let startDay = START_HOUR / 24; // when the game started, in days since the beginning of summer
 let playing = true, sinceStep = 0, last = 0;
 
 const scene = createScene({ calm });
@@ -52,6 +54,9 @@ scene.onCellClick((x, y) => {
   scene.sync(field, { byHand: true });
 });
 
+const today = () => startDay + (generation + sinceStep / STEP) / DAY_LENGTH;
+function goTo(day) { startDay = day; generation = sinceStep = 0; }
+
 function step() {
   generation++;
   field = evolve(field);
@@ -69,16 +74,17 @@ scene.onFrame(ms => {
       step();
     }
   }
-  const hour = (startHour + (generation + sinceStep / STEP) / DAY_LENGTH * 24) % 24;
-  const night = scene.draw({ dt, time: calm ? 0 : now, hour });
+  const days = today();
+  const night = scene.draw({ dt, time: calm ? 0 : now, days, hour: days % 1 * 24 });
   document.body.classList.add('ready'); // the first frame is there, the title may go
   document.body.classList.toggle('dark', night > .2); // light text on dark buttons
 });
 
-// for console debugging: life.hour = 20, life.live, life.put([15, 15], [16, 15]), life.skip(12),
+// for console debugging: life.hour = 20, life.season = 'winter', life.live, life.put([15, 15], [16, 15]), life.skip(12),
 // life.start(8): one of the starts, 0-7 with chaos, 8 and 9 with the flower garden
 window.life = {
-  set hour(h) { startHour = h; generation = sinceStep = 0; },
+  set hour(h) { goTo(Math.floor(today()) + h / 24); },
+  set season(name) { goTo(SEASONS.indexOf(name) * SEASON_DAYS + 1 + today() % 1); }, // the middle of it, at the same hour
   put(...cells) { for (const [x, y] of cells) field = toggleCell(field, x, y); scene.sync(field, { byHand: true }); },
   start,
   skip(generations) { while (generations-- > 0) step(); },

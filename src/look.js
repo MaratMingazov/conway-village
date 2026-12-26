@@ -1,7 +1,7 @@
 // What a cell looks like. Reads the field, never changes it.
 import { N } from './life.js';
 import { findBlocks, findBlinkers, findLakes, findGliders, findSpaceships, findEights } from './figures.js';
-import { P, of } from './parts.js';
+import { P, of, snow } from './parts.js';
 import { seedOf } from './random.js';
 import { grass, bush, pine, leafy, reeds, water, G1, G2, G3, FALL, PINE } from './nature.js';
 import { tent, hut, house, brokenHouse, rubble, mill, wheat, ROOF, WALL, ACCENT, LOGS, TENTS, MILL_CAPS } from './buildings.js';
@@ -208,7 +208,7 @@ export const ISLAND = {
   deco: r => {
     if (r() < .38) return leafy(r, .8 + r() * .4, r() < .25 ? FALL : G3);
     if (r() < .3) return pine(r, .9, PINE);
-    if (r() < .3) return [P('cyl', 0, .18, 0, .24, .34, .24, '#e2ba5c'), P('cone', 0, .42, 0, .28, .2, .28, '#d3a548')]; // haystack
+    if (r() < .3) return [P('cyl', 0, .18, 0, .24, .34, .24, '#e2ba5c'), P('cone', 0, .42, 0, .28, .2, .28, '#d3a548'), snow('cone', 0, .47, 0, .21, .14, .21)]; // haystack
     return grass(r, 3, G1, .22);
   },
 };

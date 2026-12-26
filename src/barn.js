@@ -1,5 +1,5 @@
 // A barnyard: what a farm by a mill turns into, and that mill. Everything looks along +z, which is turned to the mill.
-import { P } from './parts.js';
+import { P, snow } from './parts.js';
 import { grass, G1 } from './nature.js';
 import { gabled, windowAt, house, mill } from './buildings.js';
 
@@ -39,7 +39,7 @@ export function cart(r) {
 
 // two haystacks and a pitchfork
 export function haystacks(r) {
-  const stack = (x, z, k) => [P('cyl', x, .16 * k, z, .3 * k, .32 * k, .3 * k, HAY), P('cone', x, .47 * k, z, .33 * k, .32 * k, .33 * k, HAY_DARK), P('box', x, .64 * k, z, .02, .16 * k, .02, DARK)];
+  const stack = (x, z, k) => [P('cyl', x, .16 * k, z, .3 * k, .32 * k, .3 * k, HAY), P('cone', x, .47 * k, z, .33 * k, .32 * k, .33 * k, HAY_DARK), P('box', x, .64 * k, z, .02, .16 * k, .02, DARK), snow('cone', x, .55 * k, z, .24 * k, .22 * k, .24 * k)];
   return [
     ...stack(-.12, -.12, 1.1), ...stack(.27, .2, .62),
     P('box', -.2, .27, .27, .022, .54, .022, DARK, { rx: -.3 }), ...[-.04, 0, .04].map(x => P('box', -.2 + x, .57, .18, .012, .12, .012, ROOF, { rx: -.3 })), P('box', -.2, .51, .2, .1, .014, .014, ROOF),

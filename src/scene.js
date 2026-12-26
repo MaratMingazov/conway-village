@@ -9,6 +9,7 @@ import { of } from './parts.js';
 import { rng, seedOf } from './random.js';
 import { GEO, MAT, coloredInstances, createInstances } from './instances.js';
 import { createClouds, createBirds } from './scenery.js';
+import { createSeasons } from './seasons.js';
 import { createDaylight } from './daylight.js';
 import { createPointer } from './pointer.js';
 import { createTouch } from './touch.js';
@@ -22,19 +23,25 @@ const groundHeight = (x, y) => Math.round((Math.sin(x * .33 + 1) * Math.cos(y * 
 const spring = q => 1 + 2.2 * (q - 1) ** 3 + 1.2 * (q - 1) ** 2; // slight overshoot while growing
 const smooth = q => q * q * (3 - 2 * q);
 
-function colored(parts, r) {
+// every part of a model gets its color for the season, slightly different from the others
+const recolor = (p, seasons) => {
+  seasons.part(p.col, p);
+  if (p.vary) p.col.offsetHSL(p.vary[0], 0, p.vary[1]);
+};
+function colored(parts, r, seasons) {
   for (const p of parts) {
-    p.col = new THREE.Color(p.c);
-    if (!p.glow && !p.water) p.col.offsetHSL((r() - .5) * .02, 0, (r() - .5) * .04);
+    p.col = new THREE.Color();
+    if (!p.glow && !p.water && !p.snow) p.vary = [(r() - .5) * .02, (r() - .5) * .04];
+    recolor(p, seasons);
   }
   return parts;
 }
-function cellModel(look, x, y) {
+function cellModel(look, x, y, seasons) {
   const { parts, rot, size, r } = modelOf(look, x, y);
-  return { parts: colored(parts, r), rot, size };
+  return { parts: colored(parts, r, seasons), rot, size };
 }
-function rimModel(x, y) {
-  const r = seedOf(x, y, 1), parts = colored(ISLAND.deco(r), r);
+function rimModel(x, y, seasons) {
+  const r = seedOf(x, y, 1), parts = colored(ISLAND.deco(r), r, seasons);
   return { parts, rot: r() * 6.28 };
 }
 
@@ -52,7 +59,8 @@ export function createScene({ calm }) {
   controls.target.set(0, -2.5, 0);
 
   const scene = new THREE.Scene();
-  const { tiles, tileMesh } = createGround(scene);
+  const seasons = createSeasons();
+  const { tiles, tileMesh, dressRim } = createGround(scene, seasons);
   const things = createInstances(scene, 7000), standing = new Set(); // what stands on the tiles, including what is withering
   const clouds = createClouds(scene), birds = createBirds(scene);
   const daylight = createDaylight(scene, clouds.material, birds.material);
@@ -106,6 +114,21 @@ export function createScene({ calm }) {
     things.end();
   }
 
+  // the color a tile should have: its own, or what is left of the one it had while its cell was alive
+  const trace = new THREE.Color();
+  function tintTile(t) {
+    seasons.tile(t.toColor, t.hex);
+    if (t.fresh) t.toColor.lerp(seasons.tile(trace, t.trace), t.fresh);
+  }
+  // days: since the beginning of summer
+  function changeSeason(days) {
+    if (!seasons.update(days)) return;
+    tiles.forEach(tintTile);
+    for (const o of standing) for (const p of o.parts) if (p.kind) recolor(p, seasons);
+    things.snow = seasons.snow;
+    dressRim();
+  }
+
   // a lake is level: its tiles take the lowest ground among the water around them
   function levelOf(t, looks) {
     if (!isWater(looks[t.i])) return t.h;
@@ -122,9 +145,10 @@ export function createScene({ calm }) {
       const { looks, heading } = byHand ? lookAfterClicks(last, field) : last;
       for (const t of tiles) if (t.play) {
         const look = looks[t.i];
-        t.toColor.set(look.tile[Math.floor(t.v * look.tile.length)]);
-        if (field.age[t.i]) t.trace.copy(t.toColor);
-        else if (!isWater(look)) t.toColor.lerp(t.trace, traceLeft(field.died[t.i]));
+        t.hex = look.tile[Math.floor(t.v * look.tile.length)];
+        if (field.age[t.i]) t.trace = t.hex;
+        t.fresh = field.age[t.i] || isWater(look) ? 0 : traceLeft(field.died[t.i]);
+        tintTile(t);
         t.level = levelOf(t, looks);
         if (instant) { t.color.copy(t.toColor); t.top = t.level + look.lift; }
         if (look === t.look) continue;
@@ -134,14 +158,15 @@ export function createScene({ calm }) {
         t.look = look;
         if (byHand) touch?.at(t, field.age[t.i] > 0);
         if (look.make) {
-          t.thing = { tile: t, grown: instant ? 1 : 0, wait: instant || byHand ? 0 : .35 + t.v * .8, ...cellModel(look, t.x, t.y) };
+          t.thing = { tile: t, grown: instant ? 1 : 0, wait: instant || byHand ? 0 : .35 + t.v * .8, ...cellModel(look, t.x, t.y, seasons) };
           if (heading.has(t.i)) t.thing.rot = heading.get(t.i);
           standing.add(t.thing);
         }
       }
     },
     // returns how dark it is, 0..1
-    draw({ dt, time, hour }) {
+    draw({ dt, time, days, hour }) {
+      changeSeason(days);
       quality.frame();
       const night = daylight.update(hour, time);
       const hovered = pointer.hovered();
@@ -178,27 +203,34 @@ export function createScene({ calm }) {
 }
 
 // tiles of the playing field and the rim, with soil and rock hanging below
-function createGround(scene) {
-  const tiles = [], under = [], r = rng(3), decor = createInstances(scene, 2600);
-  decor.begin();
+function createGround(scene, seasons) {
+  const tiles = [], under = [], rim = [], r = rng(3), decor = createInstances(scene, 2600);
   for (let y = -5; y < N + 5; y++) for (let x = -5; x < N + 5; x++) {
     const e = edge(x, y);
     if (e >= RIM) continue;
     const play = inside(x, y), X = x - C, Z = y - C, h = groundHeight(x, y), depth = Math.max(0, 1 - Math.hypot(X, Z) / 18);
     // v: the tile's own random number, picks its shade and delays
-    const t = { x, y, X, Z, h, play, i: play ? y * N + x : -1, v: r(), top: h, level: h, hover: 0, look: null, thing: null, trace: new THREE.Color(), color: new THREE.Color(), toColor: new THREE.Color() };
+    const t = { x, y, X, Z, h, play, i: play ? y * N + x : -1, v: r(), top: h, level: h, hover: 0, look: null, thing: null, hex: '#000000', trace: '#000000', fresh: 0, color: new THREE.Color(), toColor: new THREE.Color() };
     tiles.push(t);
     if (!play) {
-      t.color.set(of(r, ISLAND.rim));
-      t.toColor.copy(t.color);
-      const m = rimModel(x, y);
-      for (const p of m.parts) decor.put(p, X, h, Z, m.rot, 1, 0, 0);
+      t.hex = of(r, ISLAND.rim);
+      seasons.tile(t.color, t.hex);
+      rim.push({ X, Y: h, Z, ...rimModel(x, y, seasons) });
     }
     const soil = 1.1 + depth * 2 + r() * .7, rock = 1 + depth * 8 + r() * 1.7;
     under.push([X, h - .55 - soil / 2, Z, .985, soil, of(r, ISLAND.soil)]);
     if (e < .6) under.push([X, h - .5 - soil - rock / 2, Z, .965, rock, of(r, ISLAND.rock)]);
   }
-  decor.end();
+  // the rim stands still, so it is drawn again only when the season changes
+  function dressRim() {
+    decor.snow = seasons.snow;
+    decor.begin();
+    for (const { X, Y, Z, rot, parts } of rim) for (const p of parts) {
+      if (p.kind) recolor(p, seasons);
+      decor.put(p, X, Y, Z, rot, 1, 0, 0);
+    }
+    decor.end();
+  }
 
   const underMesh = coloredInstances(GEO.box, MAT.std, under.length), color = new THREE.Color();
   O.rotation.set(0, 0, 0);
@@ -214,5 +246,5 @@ function createGround(scene) {
   // the tiles have no places yet, and no tile would ever be found again. So the size is given here
   tileMesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), N);
   for (const mesh of [underMesh, tileMesh]) { mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh); }
-  return { tiles, tileMesh };
+  return { tiles, tileMesh, dressRim };
 }
