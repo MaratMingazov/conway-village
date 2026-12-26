@@ -10,6 +10,7 @@ import { rng, seedOf } from './random.js';
 import { GEO, MAT, coloredInstances, createInstances } from './instances.js';
 import { createClouds, createBirds } from './scenery.js';
 import { createSeasons } from './seasons.js';
+import { createWeather } from './weather.js';
 import { createDaylight } from './daylight.js';
 import { createPointer } from './pointer.js';
 import { createTouch } from './touch.js';
@@ -63,6 +64,7 @@ export function createScene({ calm }) {
   const { tiles, tileMesh, dressRim } = createGround(scene, seasons);
   const things = createInstances(scene, 7000), standing = new Set(); // what stands on the tiles, including what is withering
   const clouds = createClouds(scene), birds = createBirds(scene);
+  const weather = createWeather(scene, camera, { calm });
   const daylight = createDaylight(scene, clouds.material, birds.material);
 
   let ruins = createRuins(), last; // last: the looks of the last generation
@@ -168,7 +170,8 @@ export function createScene({ calm }) {
     draw({ dt, time, days, hour }) {
       changeSeason(days);
       quality.frame();
-      const night = daylight.update(hour, time);
+      const night = daylight.update(hour, time, weather.gloom);
+      weather.update({ dt, time, days, night, snow: seasons.snow, water: tiles.filter(t => t.look && isWater(t.look)) });
       const hovered = pointer.hovered();
       controls.autoRotate = !calm && !hovered; // hold still while the player aims
       touch?.update(dt);
@@ -197,6 +200,8 @@ export function createScene({ calm }) {
       renderer.render(scene, camera);
       return canvas;
     },
+    // one of the KINDS in weather.js, null: whatever the day brings
+    set weather(kind) { weather.forced = kind; },
     onCellClick: f => pointer.onClick(t => f(t.x, t.y)),
     onFrame: f => renderer.setAnimationLoop(f),
   };
@@ -210,7 +215,7 @@ function createGround(scene, seasons) {
     if (e >= RIM) continue;
     const play = inside(x, y), X = x - C, Z = y - C, h = groundHeight(x, y), depth = Math.max(0, 1 - Math.hypot(X, Z) / 18);
     // v: the tile's own random number, picks its shade and delays
-    const t = { x, y, X, Z, h, play, i: play ? y * N + x : -1, v: r(), top: h, level: h, hover: 0, look: null, thing: null, hex: '#000000', trace: '#000000', fresh: 0, color: new THREE.Color(), toColor: new THREE.Color() };
+    const t = { x, y, X, Z, h, play, i: play ? y * N + x : -1, v: r(), top: h, shown: h, level: h, hover: 0, look: null, thing: null, hex: '#000000', trace: '#000000', fresh: 0, color: new THREE.Color(), toColor: new THREE.Color() };
     tiles.push(t);
     if (!play) {
       t.hex = of(r, ISLAND.rim);
