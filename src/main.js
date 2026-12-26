@@ -8,7 +8,6 @@ import { createMusic } from './music.js';
 import { createVisits } from './visits.js';
 import { DAY_LENGTH, START_HOUR } from './daylight.js';
 import { SEASONS, SEASON_DAYS } from './seasons.js';
-import { KINDS } from './weather.js';
 
 const STEP = 2.4; // seconds per generation
 const $ = q => document.querySelector(q);
@@ -61,17 +60,6 @@ function goTo(day) { startDay = day; generation = sinceStep = 0; }
 // the middle of a season, at the same hour
 const setSeason = name => goTo(SEASONS.indexOf(name) * SEASON_DAYS + 1 + today() % 1);
 
-// Buttons to look at the seasons and the weather. Only for trying out, they go before this gets to main
-const seasonNow = () => Math.floor(today() / SEASON_DAYS) % 4;
-$('#season').onclick = () => setSeason(SEASONS[(seasonNow() + 1) % 4]);
-let sky = null; // null: whatever the day brings
-$('#weather').onclick = () => {
-  sky = [null, ...KINDS][([null, ...KINDS].indexOf(sky) + 1) % (KINDS.length + 1)];
-  scene.weather = sky;
-  $('#weather').textContent = `Weather: ${sky ?? 'auto'}`;
-};
-$('#hour').onclick = () => goTo(today() + .25);
-
 function step() {
   generation++;
   field = evolve(field);
@@ -91,7 +79,6 @@ scene.onFrame(ms => {
   }
   const days = today();
   const night = scene.draw({ dt, time: calm ? 0 : now, days, hour: days % 1 * 24 });
-  $('#season').textContent = `Season: ${SEASONS[seasonNow()]}`;
   document.body.classList.add('ready'); // the first frame is there, the title may go
   document.body.classList.toggle('dark', night > .2); // light text on dark buttons
 });
@@ -100,10 +87,15 @@ scene.onFrame(ms => {
 // life.start(8): one of the starts, 0-7 with chaos, 8 and 9 with the flower garden
 window.life = {
   set hour(h) { goTo(Math.floor(today()) + h / 24); },
+  get hour() { return today() % 1 * 24; },
   set season(name) { setSeason(name); },
-  set weather(kind) { scene.weather = sky = kind; },
+  get season() { return SEASONS[Math.floor(today() / SEASON_DAYS) % 4]; },
+  set weather(kind) { scene.weather = kind; }, // null: whatever the day brings
   put(...cells) { for (const [x, y] of cells) field = toggleCell(field, x, y); scene.sync(field, { byHand: true }); },
   start,
   skip(generations) { while (generations-- > 0) step(); },
   get live() { return field.age.filter(a => a).length; },
 };
+
+// buttons for the seasons and the weather, to check them on a phone: only at the address with #try
+if (location.hash === '#try') import('./try.js');
