@@ -5,6 +5,7 @@ import { P, of } from './parts.js';
 import { seedOf } from './random.js';
 import { grass, bush, pine, leafy, reeds, water, G1, G2, G3, FALL, PINE } from './nature.js';
 import { tent, hut, house, brokenHouse, rubble, mill, wheat, ROOF, WALL, ACCENT, LOGS, TENTS, MILL_CAPS } from './buildings.js';
+import { fishingHouse, pier } from './fishing.js';
 import { horse } from './horse.js';
 import { sheep } from './sheep.js';
 import { flowers, PINK, LILAC } from './garden.js';
@@ -40,6 +41,9 @@ const LOOKS = {
   // pond and beehive: living cells are the shore, empty cells inside are the water
   shore: { tile: ['#9dbd8f', '#94b588'], lift: .08, tall: .65, seed: 8, make: r => r() < .25 ? leafy(r, .8, G3) : reeds(r) },
   water: { tile: ['#5fb0c0'], lift: -.1, tall: 0, seed: 9, turn: straight, make: r => water(r) },
+  // a house near a lake, and the shore in front of it
+  fishingHouse: { tile: ['#d3c39a'], lift: .14, tall: 1, seed: 16, make: fishingHouse },
+  pier: { tile: ['#b9b58a'], lift: .08, tall: .5, seed: 18, make: pier },
   // blinker: its center and its ends
   mill: { tile: ['#d3bd90'], lift: .1, tall: 1.5, seed: 10, turn: diagonally, make: r => mill(of(r, MILL_CAPS)) },
   wheat: { tile: ['#dcc06a'], lift: .05, tall: .5, seed: 11, turn: alongGrid, make: r => wheat(r) },
@@ -62,20 +66,36 @@ const nature = age => !age ? LOOKS.empty : age < 3 ? LOOKS.grass : age < 8 ? LOO
 const HOMES = [LOOKS.tent, LOOKS.hut, LOOKS.house]; // from the youngest to the oldest
 const homeByAge = age => age < 12 ? -1 : age < 16 ? 0 : age < 24 ? 1 : 2;
 
-// The look of every cell in a new generation, layer over layer: nature, ruins, houses, other figures that have stood long enough.
+const NEAR = 2; // tiles from a house to the shore, so one empty tile between them
+const column = i => i % N, row = i => i / N | 0;
+// the closest pair [one, other] of two groups of cells
+function closest(ones, others) {
+  const far = ([a, b]) => Math.hypot(column(a) - column(b), row(a) - row(b));
+  return ones.flatMap(a => others.map(b => [a, b])).reduce((best, pair) => far(pair) < far(best) ? pair : best);
+}
+const isNear = ([a, b]) => Math.max(Math.abs(column(a) - column(b)), Math.abs(row(a) - row(b))) <= NEAR;
+// how to turn a model on cell a to look at cell b, along the grid
+function towards(a, b) {
+  const dx = column(b) - column(a), dy = row(b) - row(a);
+  return Math.abs(dx) > Math.abs(dy) ? Math.atan2(dx, 0) : Math.atan2(0, dy);
+}
+
+// The look of every cell in a new generation, layer over layer: nature, ruins, houses, other figures that have stood long enough,
+// and what neighbours make of each other.
 // ruins: remembers the houses, see ruins.js
-// heading: which way the cells that run are facing, by index of the cell
+// heading: which way the cells that run or look at something are facing, by index of the cell
 export function lookAt(field, ruins) {
   const looks = [], heading = new Map();
   const youngest = cells => Math.min(...cells.map(i => field.age[i])); // decides for the whole figure, so it grows together
   const paint = (cells, look) => { for (const i of cells) looks[i] = look; };
 
-  const homes = new Map();
+  const homes = new Map(), farms = [], lakes = [];
   for (const { cells } of findBlocks(field)) {
     // a house that lost a cell and got it back is still a house
     const before = Math.min(...cells.map(i => HOMES.indexOf(ruins.homeAt(i))));
     const look = HOMES[Math.max(before, homeByAge(youngest(cells)))];
     if (look) for (const i of cells) homes.set(i, look);
+    if (look === LOOKS.house) farms.push(cells);
   }
   ruins.step(homes);
 
@@ -94,6 +114,7 @@ export function lookAt(field, ruins) {
     if (youngest(cells) < 8) continue;
     paint(cells, LOOKS.shore);
     paint(hollow, LOOKS.water);
+    lakes.push({ cells, hollow });
   }
   for (const { cells, dx, dy } of findGliders(field)) {
     paint(cells, LOOKS.horse);
@@ -106,6 +127,16 @@ export function lookAt(field, ruins) {
   for (const [one, other] of findEights(field)) {
     paint(one, LOOKS.pink);
     paint(other, LOOKS.lilac);
+  }
+  // in every farm the house closest to a lake belongs to a fisherman
+  for (const farm of farms) {
+    const near = lakes.map(({ cells, hollow }) => ({ pair: closest(farm, cells), hollow })).find(({ pair }) => isNear(pair));
+    if (!near) continue;
+    const [home, shore] = near.pair;
+    paint([home], LOOKS.fishingHouse);
+    paint([shore], LOOKS.pier);
+    heading.set(home, towards(home, shore));
+    heading.set(shore, towards(...closest([shore], near.hollow)));
   }
   return { looks, heading, field };
 }

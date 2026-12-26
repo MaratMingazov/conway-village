@@ -11,13 +11,13 @@ export const MILL_CAPS = ['#b8583f', '#4f7b8c', '#c4703f'];
 const GLASS = '#f5dc93', FRAME = '#fffaf0', STONE = '#a59c90', DOOR = '#6d4c3a';
 
 // window in a wall that looks along (nx, nz)
-function windowAt(x, y, z, nx, nz, size = .1) {
+export function windowAt(x, y, z, nx, nz, size = .1) {
   const pane = (s, out, color, o) => P('box', x + nx * out, y, z + nz * out, nx ? .02 : s, s, nz ? .02 : s, color, o);
   return [pane(size + .05, .004, FRAME), pane(size, .012, GLASS, { glow: 1 })];
 }
-// walls up to the ridge and two sloping sides that hang over them
-function gabled(w, h, d, rise, wall, roof) {
-  const a = Math.atan2(rise, w / 2), len = Math.hypot(w / 2, rise) + .09, t = .055;
+// walls up to the ridge and two sloping sides that hang over them; t: how thick the roof is
+export function gabled(w, h, d, rise, wall, roof, t = .055) {
+  const a = Math.atan2(rise, w / 2), len = Math.hypot(w / 2, rise) + .09;
   const slope = side => P('box', side * (Math.cos(a) * len / 2 + Math.sin(a) * t / 2), h + rise - Math.sin(a) * len / 2 + Math.cos(a) * t / 2, 0, len, t, d + .14, roof, { tilt: -side * a });
   return [P('box', 0, h / 2, 0, w, h, d, wall), P('gable', 0, h, 0, w, rise, d, wall), slope(-1), slope(1), P('box', 0, h + rise + .045, 0, .07, .05, d + .16, roof)];
 }
